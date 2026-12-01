@@ -98,6 +98,7 @@ class AdminPermissionSecurityTest {
     @MockBean private ReportService reportService;
     @MockBean private kn.org.deliverybackend.integration.invoiceapp.InvoiceAppSettingsService invoiceAppSettings;
     @MockBean private kn.org.deliverybackend.integration.invoiceapp.InvoiceAppSender invoiceAppSender;
+    @MockBean private kn.org.deliverybackend.integration.invoiceapp.InvoiceStatusSync invoiceStatusSync;
     @MockBean private StoreSettingsService storeSettingsService;
     @MockBean private kn.org.deliverybackend.integration.keycloak.KeycloakAdminClient keycloak;
 
@@ -279,6 +280,17 @@ class AdminPermissionSecurityTest {
                 .andExpect(status().isOk());
         verify(invoiceAppSender).send(java.util.List.of(ORDER), "Moderator One");
         as("mod", get("/admin/invoice-app")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void anOrderInErezerInvoiceHasItsStatusChangedThere() throws Exception {
+        when(invoiceStatusSync.followsInvoice(ORDER)).thenReturn(true);
+        moderator("orders.view", "orders.status", "orders.cancel");
+        as("mod", patch("/admin/orders/" + ORDER + "/status").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"ACCEPTED\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("changed there")));
+        verify(orderHistoryService, never()).updateOrderStatus(any(), any(), any());
     }
 
     // ── settings sections ───────────────────────────────────────────────────

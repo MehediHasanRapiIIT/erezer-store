@@ -262,7 +262,7 @@
                   <td class="px-5 py-3.5">
                     <span class="font-mono text-xs font-semibold text-gray-700">{{ order.orderNumber || shortId(order.id) }}</span>
                     @if (invoiceMarks()[order.id]; as mark) {
-                      <div class="mt-1"><app-invoice-mark [mark]="mark" /></div>
+                      <div class="mt-1"><app-invoice-mark [mark]="mark" [shopStatus]="order.orderStatus" /></div>
                     }
                   </td>
                   <td class="px-5 py-3.5">

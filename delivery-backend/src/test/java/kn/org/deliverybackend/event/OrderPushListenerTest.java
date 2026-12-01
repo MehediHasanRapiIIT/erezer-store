@@ -69,6 +69,14 @@ class OrderPushListenerTest {
     }
 
     @Test
+    void aRecordCatchingUpSendsNothing() {
+        Order o = order(null, "guest-phone");
+        listener.onOrderStatusChanged(new OrderStatusChangedEvent(this, o.getId(), null, OrderStatus.PLACED,
+                OrderStatus.DELIVERED, null, null, null, true));
+        verifyNoInteractions(push);
+    }
+
+    @Test
     void stepsTheCustomerIsNotToldAboutSendNothing() {
         Order o = order(null, "guest-phone");
         listener.onOrderStatusChanged(changed(o, OrderStatus.PROCESSING, null));

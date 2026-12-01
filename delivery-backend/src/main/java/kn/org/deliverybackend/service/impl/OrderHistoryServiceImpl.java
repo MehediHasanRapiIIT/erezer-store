@@ -243,20 +243,50 @@ public class OrderHistoryServiceImpl implements OrderHistoryService {
                             " (allowed: " + current.nextStates() + ")");
         }
 
+        return transition(order, current, target, request.getNote(), changedBy,
+                request.getCourierName(), request.getTrackingNumber(), request.getTrackingUrl(), false);
+    }
+
+    @Override
+    @Transactional
+    public boolean applyFromInvoiceApp(UUID orderId, OrderStatus target, String note, String changedBy,
+                                       String courierName, String trackingNumber, String trackingUrl,
+                                       boolean quiet) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + orderId));
+        OrderStatus current = OrderStatus.parse(order.getOrderStatus())
+                .map(OrderStatus::normalize)
+                .orElse(OrderStatus.PLACED);
+        // Erezer Invoice may skip steps (Placed straight to Shipped) but never moves an order back here.
+        if (current == target || !OrderStatus.canFollowAhead(current, target)) {
+            return false;
+        }
+        transition(order, current, target, note, changedBy, courierName, trackingNumber, trackingUrl, quiet);
+        return true;
+    }
+
+    /**
+     * Moves the order and does everything that goes with it: shipping details,
+     * cancel and delivered dates, stock back on cancel, the timeline row, and the
+     * event behind the customer's email, SMS and app notification.
+     */
+    private OrderDTO transition(Order order, OrderStatus current, OrderStatus target, String note, String changedBy,
+                                String courierName, String trackingNumber, String trackingUrl, boolean quiet) {
+        UUID orderId = order.getId();
         order.setOrderStatus(target.name());
 
         // Shipping-specific fields when transitioning to SHIPPED
         if (target == OrderStatus.SHIPPED) {
-            if (request.getCourierName() != null && !request.getCourierName().isBlank()) {
-                order.setCourierName(request.getCourierName().trim());
+            if (courierName != null && !courierName.isBlank()) {
+                order.setCourierName(courierName.trim());
             }
-            if (request.getTrackingNumber() != null && !request.getTrackingNumber().isBlank()) {
-                order.setTrackingNumber(request.getTrackingNumber().trim());
+            if (trackingNumber != null && !trackingNumber.isBlank()) {
+                order.setTrackingNumber(trackingNumber.trim());
             }
-            order.setTrackingUrl(trackingLink(request.getTrackingUrl()));
+            order.setTrackingUrl(trackingLink(trackingUrl));
         }
         if (target == OrderStatus.CANCELLED) {
-            order.setCancellationReason(request.getNote());
+            order.setCancellationReason(note);
             order.setCancelledAt(java.time.LocalDateTime.now());
         }
         if (target == OrderStatus.DELIVERED && order.getDeliveredAt() == null) {
@@ -278,7 +308,7 @@ public class OrderHistoryServiceImpl implements OrderHistoryService {
                 .orderId(orderId)
                 .fromStatus(current.name())
                 .toStatus(target.name())
-                .note(request.getNote())
+                .note(note)
                 .changedBy(changedBy != null ? changedBy : "admin")
                 .build());
 
@@ -293,9 +323,10 @@ public class OrderHistoryServiceImpl implements OrderHistoryService {
         eventPublisher.publishEvent(new OrderStatusChangedEvent(
                 this, saved.getId(), email,
                 current, target,
-                request.getNote(),
+                note,
                 saved.getCourierName(),
-                saved.getTrackingNumber()));
+                saved.getTrackingNumber(),
+                quiet));
 
         return toOrderDTOWithItems(saved);
     }

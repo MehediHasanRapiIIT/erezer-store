@@ -93,6 +93,26 @@ public enum OrderStatus {
         return parse(raw).map(s -> s.forCustomer().name()).orElse(raw);
     }
 
+    /** The way forward, in order; Cancelled and Returned branch off it. */
+    private static final java.util.List<OrderStatus> FLOW = java.util.List.of(
+            PLACED, ACCEPTED, CALL_CONFIRMED, IN_PRODUCTION, PROCESSING, SHIPPED, OUT_FOR_DELIVERY, DELIVERED);
+
+    /**
+     * Whether an order can be moved from {@code current} to {@code target} when steps may be skipped (statuses
+     * coming from Erezer Invoice): forward only; cancelled before it is shipped, returned only after; nothing after
+     * Cancelled or Returned.
+     */
+    public static boolean canFollowAhead(OrderStatus current, OrderStatus target) {
+        OrderStatus from = current.normalize();
+        OrderStatus to = target.normalize();
+        if (from == to || from == CANCELLED || from == RETURNED || to == PENDING || to == IN_PRODUCTION) return false;
+        int at = FLOW.indexOf(from);
+        int shipped = FLOW.indexOf(SHIPPED);
+        if (to == CANCELLED) return at < shipped;
+        if (to == RETURNED) return at >= shipped;
+        return FLOW.indexOf(to) > at;
+    }
+
     /** Normalize legacy PENDING → PLACED for display & comparison purposes. */
     public OrderStatus normalize() {
         return this == PENDING ? PLACED : this;

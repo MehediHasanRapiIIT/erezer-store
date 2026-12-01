@@ -23,6 +23,7 @@ public class InvoiceAppSettingsService {
 
     private final StoreSettingsRepository repository;
     private final SecretBox secretBox;
+    private final kn.org.deliverybackend.repository.InvoiceAppSyncRepository syncRepository;
 
     /** Where to send, with the key, once both are saved. */
     public record Connection(String url, String key) {
@@ -34,7 +35,9 @@ public class InvoiceAppSettingsService {
         String url = s == null ? null : blankToNull(s.getInvoiceAppUrl());
         String key = s == null ? null : secretBox.unlock(s.getInvoiceAppKey());
         boolean keySaved = key != null && !key.isBlank();
-        return new Settings(url, keySaved, SecretBox.hint(key), url != null && keySaved);
+        var sync = syncRepository.findById(kn.org.deliverybackend.entity.InvoiceAppSync.ID).orElse(null);
+        return new Settings(url, keySaved, SecretBox.hint(key), url != null && keySaved,
+                sync == null || sync.isOn(), sync == null ? null : sync.getCheckedAt(), sync == null ? null : sync.getLastError());
     }
 
     @Transactional
@@ -53,6 +56,17 @@ public class InvoiceAppSettingsService {
             s.setInvoiceAppKey(secretBox.lock(key));
         }
         repository.save(s);
+        if (change.statusSync() != null) {
+            var sync = syncRepository.findById(kn.org.deliverybackend.entity.InvoiceAppSync.ID).orElseGet(() -> {
+                var fresh = new kn.org.deliverybackend.entity.InvoiceAppSync();
+                fresh.setId(kn.org.deliverybackend.entity.InvoiceAppSync.ID);
+                return fresh;
+            });
+            // Switched back on: start from now again, so changes made while it was off send no late emails.
+            if (change.statusSync() && !sync.isOn()) sync.setStarted(false);
+            sync.setEnabled(change.statusSync());
+            syncRepository.save(sync);
+        }
         return get();
     }
 

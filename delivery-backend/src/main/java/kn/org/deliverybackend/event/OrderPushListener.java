@@ -35,6 +35,7 @@ public class OrderPushListener {
     /** After the change is saved, so a rolled-back change never notifies. */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onOrderStatusChanged(OrderStatusChangedEvent event) {
+        if (event.isQuiet()) return;   // a record catching up: nothing to tell the customer
         OrderStatus to = event.getToStatus() == null ? null : event.getToStatus().normalize();
         if (to == null || !PUSH_STATUSES.contains(to)) return;
         Order order = orderRepository.findById(event.getOrderId()).orElse(null);

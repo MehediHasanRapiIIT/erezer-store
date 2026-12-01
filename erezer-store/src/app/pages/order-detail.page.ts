@@ -70,10 +70,14 @@ const TIMELINE_STEPS: { status: OrderStatus; label: string }[] = [
           <article class="app-card p-4">
             <p class="text-sm text-neutral-500 dark:text-neutral-400">Status</p>
             <p class="font-medium">{{ statusLabel(currentStatus()) }}</p>
-            @if (o.trackingNumber) {
-              <p class="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-                {{ o.courierName }} &middot; {{ o.trackingNumber }}
+            @if (tracking()?.trackingNumber || o.trackingNumber) {
+              <p class="mt-1 text-xs text-neutral-500 dark:text-neutral-400" data-testid="order-tracking-number">
+                {{ tracking()?.courierName || o.courierName }} &middot; {{ tracking()?.trackingNumber || o.trackingNumber }}
               </p>
+            }
+            @if (tracking()?.trackingUrl; as url) {
+              <a [href]="url" target="_blank" rel="noopener" data-testid="order-track-parcel"
+                class="mt-2 inline-block text-xs font-semibold underline underline-offset-2">Track your parcel</a>
             }
           </article>
           <article class="app-card p-4">

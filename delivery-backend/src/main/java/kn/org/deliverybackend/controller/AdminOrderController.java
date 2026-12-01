@@ -43,6 +43,7 @@ public class AdminOrderController {
     private final InvoiceService invoiceService;
     private final kn.org.deliverybackend.service.impl.OrderEditService orderEditService;
     private final CustomerHistoryService customerHistoryService;
+    private final kn.org.deliverybackend.integration.invoiceapp.InvoiceStatusSync invoiceStatusSync;
 
     @RequiresPermission(Perm.ORDERS_VIEW)
     @GetMapping("/summary")
@@ -137,6 +138,10 @@ public class AdminOrderController {
         boolean cancelling = OrderStatus.parse(body.getStatus())
                 .map(s -> s == OrderStatus.CANCELLED).orElse(false);
         StaffAccess.require(cancelling ? Perm.ORDERS_CANCEL : Perm.ORDERS_STATUS);
+        if (invoiceStatusSync.followsInvoice(orderId)) {
+            throw new kn.org.deliverybackend.exception.InvalidRequestException(
+                    "This order is in Erezer Invoice, so its status is changed there. The change shows here within 2 minutes.");
+        }
         StaffAccess.describe("Changed order status to " + body.getStatus());
         String changedBy = jwt != null
                 ? jwt.getClaimAsString("preferred_username") != null

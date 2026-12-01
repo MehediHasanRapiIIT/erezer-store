@@ -37,7 +37,8 @@ public class InvoiceAppClient {
     private final RestClient http;
     private final ObjectMapper json = new ObjectMapper()
             .registerModule(new JavaTimeModule())
-            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+            .disable(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
 
     public InvoiceAppClient() {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
@@ -117,6 +118,53 @@ public class InvoiceAppClient {
         Long id = answer.hasNonNull("orderId") ? answer.get("orderId").asLong() : null;
         String message = answer.hasNonNull("message") ? answer.get("message").asText() : null;
         return new Reply(outcome, id, message, answer.path("missingPhotos").asInt(0));
+    }
+
+    /** One status change in Erezer Invoice (its ShopStatusFeed.StatusChange). */
+    public record StatusChange(long id, String orderNumber, String fromStatus, String toStatus, String note,
+                               String changedByName, java.time.Instant changedAt, String courier, String trackingNumber,
+                               String currentStatus) {
+    }
+
+    public record StatusPage(java.util.List<StatusChange> changes, boolean more) {
+    }
+
+    /** What Erezer Invoice did with a customer's cancellation: CANCELLED, ALREADY_CANCELLED or TOO_LATE. */
+    public record CancelReply(String outcome, String status) {
+    }
+
+    /** Status changes of the shop's orders after change {@code after}, oldest first. */
+    public StatusPage statusChanges(Connection to, long after, int limit) {
+        JsonNode page = exchange(() -> http.get()
+                .uri(to.url() + "/api/integrations/shop/status-changes?after={a}&limit={l}", after, limit)
+                .header(KEY_HEADER, to.key())
+                .retrieve()
+                .onStatus(HttpStatusCode::isError, (req, res) -> { throw failure(res.getStatusCode().value(), body(res)); })
+                .body(JsonNode.class));
+        if (page == null || !page.has("changes")) {
+            throw new UnreachableException("Erezer Invoice gave an answer the shop didn't understand. Is the address right?");
+        }
+        try {
+            return json.treeToValue(page, StatusPage.class);
+        } catch (Exception e) {
+            throw new UnreachableException("Erezer Invoice gave an answer the shop didn't understand. Is the address right?");
+        }
+    }
+
+    /** The customer cancelled {@code orderNumber} on the website. */
+    public CancelReply cancel(Connection to, String orderNumber, String reason) {
+        JsonNode answer = exchange(() -> http.post()
+                .uri(to.url() + "/api/integrations/shop/orders/{n}/cancel", orderNumber)
+                .header(KEY_HEADER, to.key())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(java.util.Collections.singletonMap("reason", reason))
+                .retrieve()
+                .onStatus(HttpStatusCode::isError, (req, res) -> { throw failure(res.getStatusCode().value(), body(res)); })
+                .body(JsonNode.class));
+        if (answer == null || !answer.hasNonNull("outcome")) {
+            throw new UnreachableException("Erezer Invoice gave an answer the shop didn't understand. Is the address right?");
+        }
+        return new CancelReply(answer.get("outcome").asText(), answer.path("status").asText(null));
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────

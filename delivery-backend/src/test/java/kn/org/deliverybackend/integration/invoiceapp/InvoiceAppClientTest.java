@@ -118,6 +118,30 @@ class InvoiceAppClientTest {
         assertEquals("ezs_test-key-0123456789abcdef", key.get());
     }
 
+    @Test
+    void statusChangesAreRead() {
+        status = 200;
+        answer = "{\"changes\":[{\"id\":7,\"orderNumber\":\"EZ-1\",\"fromStatus\":\"PROCESSING\",\"toStatus\":\"SHIPPED\","
+                + "\"note\":null,\"changedByName\":\"Rapi\",\"changedAt\":\"2026-12-01T08:00:00Z\",\"courier\":\"Steadfast\","
+                + "\"trackingNumber\":\"SF1\",\"currentStatus\":\"SHIPPED\",\"somethingNew\":1}],\"more\":true}";
+        InvoiceAppClient.StatusPage page = client.statusChanges(to, 6, 200);
+        assertEquals(1, page.changes().size());
+        assertEquals("SF1", page.changes().get(0).trackingNumber());
+        assertEquals(Instant.parse("2026-12-01T08:00:00Z"), page.changes().get(0).changedAt());
+        assertTrue(page.more());
+        assertEquals("ezs_test-key-0123456789abcdef", key.get());
+    }
+
+    @Test
+    void aCancelIsSentWithItsReason() {
+        status = 200;
+        answer = "{\"orderNumber\":\"EZ-1\",\"outcome\":\"TOO_LATE\",\"status\":\"SHIPPED\"}";
+        InvoiceAppClient.CancelReply reply = client.cancel(to, "EZ-1", "Changed my mind");
+        assertEquals("TOO_LATE", reply.outcome());
+        assertEquals("SHIPPED", reply.status());
+        assertTrue(body.get().contains("Changed my mind"));
+    }
+
     private static InvoiceOrderBuilder.Prepared prepared() {
         ShopOrder order = new ShopOrder("EZ-1", Instant.parse("2026-11-20T08:30:00Z"), "CASH", BigDecimal.ZERO,
                 new ShopCustomer("Rahim", "+8801712345678", null, "Dhanmondi"), new BigDecimal("60.00"), BigDecimal.ZERO,

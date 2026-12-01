@@ -32,6 +32,16 @@ public interface OrderHistoryService {
      */
     OrderDTO updateOrderStatus(UUID orderId, OrderStatusUpdateRequestDTO request, String changedBy);
 
+    /**
+     * A status changed in Erezer Invoice. Applied like a staff change (emails, SMS, stock, timeline), but it may skip
+     * steps, and is ignored when it would move the order back.
+     *
+     * @return whether the order changed
+     */
+    boolean applyFromInvoiceApp(UUID orderId, kn.org.deliverybackend.enumeration.OrderStatus target, String note,
+                                String changedBy, String courierName, String trackingNumber, String trackingUrl,
+                                boolean quiet);
+
     /** @deprecated kept for any legacy callers; prefer the richer overload. */
     @Deprecated
     OrderDTO updateOrderStatus(UUID orderId, String status);

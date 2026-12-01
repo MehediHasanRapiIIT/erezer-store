@@ -44,6 +44,7 @@ public class AdminInvoiceAppController {
 
     private final InvoiceAppSettingsService settings;
     private final InvoiceAppSender sender;
+    private final kn.org.deliverybackend.integration.invoiceapp.InvoiceStatusSync statusSync;
 
     @RequiresPermission(Perm.SETTINGS_INVOICE_APP)
     @GetMapping
@@ -60,6 +61,7 @@ public class AdminInvoiceAppController {
         what.append(saved.url() == null ? "no address" : saved.url());
         if (Boolean.TRUE.equals(change.removeKey())) what.append(", key removed");
         else if (change.key() != null && !change.key().isBlank()) what.append(", new key saved");
+        if (change.statusSync() != null) what.append(change.statusSync() ? ", statuses come back" : ", statuses don't come back");
         StaffAccess.describe(what.toString());
         return ResponseEntity.ok(saved);
     }
@@ -71,6 +73,40 @@ public class AdminInvoiceAppController {
         StaffAccess.describe("Tested the Erezer Invoice connection");
         sender.test();
         return ResponseEntity.ok(MessageResponseDTO.of("Connected: Erezer Invoice accepted the key."));
+    }
+
+    /** Asks Erezer Invoice for status changes now, instead of waiting up to two minutes. */
+    @RequiresPermission(value = {Perm.SETTINGS_INVOICE_APP, Perm.ORDERS_SEND_INVOICE_APP}, mode = RequiresPermission.Mode.ANY)
+    @PostMapping("/check-now")
+    public ResponseEntity<MessageResponseDTO> checkNow() {
+        StaffAccess.describe("Checked Erezer Invoice for status updates");
+        var result = statusSync.check();
+        if (result.error() != null) {
+            throw new kn.org.deliverybackend.exception.ExternalServiceException(result.error());
+        }
+        if (result.firstLook()) {
+            return ResponseEntity.ok(MessageResponseDTO.of("First check: noted where " + result.seen()
+                    + (result.seen() == 1 ? " sent order stands" : " sent orders stand")
+                    + " in Erezer Invoice, without changing anything here. New changes come across from now on."));
+        }
+        return ResponseEntity.ok(MessageResponseDTO.of(result.applied() == 0
+                ? "Up to date: no order statuses changed."
+                : result.applied() + (result.applied() == 1 ? " order status updated." : " order statuses updated.")));
+    }
+
+    /**
+     * Brings a sent order up to its status in Erezer Invoice, without emailing or texting the customer: for orders
+     * that changed there before statuses started coming back. Needs the same permission as changing it by hand.
+     */
+    @RequiresPermission(value = {Perm.ORDERS_STATUS, Perm.ORDERS_CANCEL}, mode = RequiresPermission.Mode.ANY)
+    @PostMapping("/orders/{orderId}/match")
+    public ResponseEntity<MessageResponseDTO> match(@org.springframework.web.bind.annotation.PathVariable UUID orderId) {
+        var target = statusSync.matchTarget(orderId);
+        StaffAccess.require(target == kn.org.deliverybackend.enumeration.OrderStatus.CANCELLED ? Perm.ORDERS_CANCEL : Perm.ORDERS_STATUS);
+        String who = StaffAccess.current().map(StaffView::name).filter(Objects::nonNull).orElse("Staff");
+        var moved = statusSync.match(orderId, who);
+        StaffAccess.describe("Matched an order to Erezer Invoice: " + moved.name().replace('_', ' ').toLowerCase());
+        return ResponseEntity.ok(MessageResponseDTO.of("Updated to match Erezer Invoice. The customer wasn't messaged."));
     }
 
     /** For the order screens: whether there is anywhere to send to. */

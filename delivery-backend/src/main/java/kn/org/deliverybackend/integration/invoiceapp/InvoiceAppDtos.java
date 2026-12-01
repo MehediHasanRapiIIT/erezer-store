@@ -17,8 +17,15 @@ public final class InvoiceAppDtos {
 
     // ── Settings ────────────────────────────────────────────────────────────
 
-    /** Settings → Erezer Invoice. The key itself never comes back, only its last letters. */
-    public record Settings(String url, boolean keySaved, String keyHint, boolean connected) {
+    /**
+     * Settings → Erezer Invoice. The key itself never comes back, only its last letters.
+     *
+     * @param statusSync    statuses changed in Erezer Invoice come back here (and staff change them there only)
+     * @param lastCheckedAt when the shop last asked Erezer Invoice for new statuses
+     * @param lastError     why that check failed; null when it worked
+     */
+    public record Settings(String url, boolean keySaved, String keyHint, boolean connected,
+                           boolean statusSync, Instant lastCheckedAt, String lastError) {
     }
 
     /**
@@ -30,7 +37,9 @@ public final class InvoiceAppDtos {
      */
     public record Change(@Size(max = 300, message = "That address is too long") String url,
                          @Size(max = 200, message = "That key is too long") String key,
-                         Boolean removeKey) {
+                         Boolean removeKey,
+                         /** Statuses come back from Erezer Invoice; left out, unchanged. */
+                         Boolean statusSync) {
     }
 
     // ── Sending ─────────────────────────────────────────────────────────────
@@ -55,8 +64,18 @@ public final class InvoiceAppDtos {
                              String message, int missingPhotos) {
     }
 
-    /** The "In Invoice ✓" mark on the order list and the order page. */
-    public record SentMark(Long invoiceOrderId, Instant sentAt, String sentBy, int missingPhotos) {
+    /**
+     * The "In Invoice ✓" mark on the order list and the order page.
+     *
+     * @param invoiceStatus        its status in Erezer Invoice as last heard (may be one the shop lacks, e.g. ON_HOLD)
+     * @param statusFollowsInvoice its status is changed in Erezer Invoice, not here
+     * @param cancelPending        the customer cancelled and Erezer Invoice hasn't been told yet
+     * @param cancelProblem        the customer cancelled, but Erezer Invoice had already shipped it
+     */
+    public record SentMark(Long invoiceOrderId, Instant sentAt, String sentBy, int missingPhotos,
+                           String invoiceStatus, boolean statusFollowsInvoice, boolean cancelPending, String cancelProblem,
+                           /** Erezer Invoice is ahead and staff may bring the shop's order up to it ("Match"). */
+                           boolean canMatch) {
     }
 
     // ── What goes to Erezer Invoice (its ShopDtos.ShopOrder) ────────────────

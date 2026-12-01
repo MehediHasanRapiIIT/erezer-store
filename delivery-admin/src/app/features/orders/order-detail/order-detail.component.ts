@@ -15,10 +15,11 @@ import {
 import { parseApiError } from '../../../core/utils/api-error.util';
 import { PermissionService } from '../../../core/services/permission.service';
 import { NoticeService } from '../../../core/services/notice.service';
+import { ConfirmService } from '../../../core/services/confirm.service';
 import { OrderNotesComponent } from '../order-notes/order-notes.component';
 import { BkashRefundComponent } from '../bkash-refund/bkash-refund.component';
 import { CustomerHistoryComponent } from '../customer-history/customer-history.component';
-import { InvoiceAppService, InvoiceSendResult, InvoiceSentMark } from '../../../core/services/invoice-app.service';
+import { InvoiceAppService, InvoiceSendResult, InvoiceSentMark, invoiceStatusLabel } from '../../../core/services/invoice-app.service';
 import { InvoiceSendDialogComponent } from '../invoice-app/invoice-send-dialog.component';
 import { InvoiceMarkComponent } from '../invoice-app/invoice-mark.component';
 
@@ -49,10 +50,29 @@ export class OrderDetailComponent implements OnInit {
   private sanitizer = inject(DomSanitizer);
   protected readonly perms = inject(PermissionService);
   private readonly invoiceApp = inject(InvoiceAppService);
+  private readonly confirm = inject(ConfirmService);
 
   // ── Erezer Invoice ─────────────────────────────────────────────────────────
   /** "In Invoice ✓" once this order reached Erezer Invoice. */
   readonly invoiceMark = signal<InvoiceSentMark | null>(null);
+  /** Its status is changed in Erezer Invoice: the status form gives way to a note. */
+  readonly followsInvoice = computed(() => !!this.invoiceMark()?.statusFollowsInvoice);
+  /** What Erezer Invoice says when it differs from here (e.g. "On hold"), else null. */
+  readonly invoiceSays = computed(() => {
+    const status = this.invoiceMark()?.invoiceStatus;
+    return status && status !== this.currentStatus() ? invoiceStatusLabel(status) : null;
+  });
+  /** Why what Erezer Invoice says isn't applied here. */
+  readonly invoiceSaysWhy = computed(() => {
+    const there = this.invoiceMark()?.invoiceStatus;
+    const here = this.currentStatus();
+    if (there === 'ON_HOLD' || there === 'PLACED') return 'The shop has no such step, so it stays here as it is.';
+    if (this.invoiceMark()?.canMatch) return 'It changed there before statuses started coming back here.';
+    if (here === 'CANCELLED') return 'It is already cancelled here, so it stays cancelled.';
+    if (here === 'RETURNED') return 'It is already returned here, so it stays returned.';
+    return 'It isn’t applied here because it would move the order back.';
+  });
+  readonly checkingInvoice = signal(false);
   readonly invoiceSending = signal(0);
   readonly invoiceResults = signal<InvoiceSendResult[] | null>(null);
 
@@ -161,6 +181,48 @@ export class OrderDetailComponent implements OnInit {
         this.invoiceSending.set(0);
         this.notices.error('Not sent', parseApiError(err));
       },
+    });
+  }
+
+  /** Asks Erezer Invoice for new statuses now, then shows this order again. */
+  checkInvoiceNow(): void {
+    const order = this.order();
+    if (!order || this.checkingInvoice()) return;
+    this.checkingInvoice.set(true);
+    this.invoiceApp.checkNow().subscribe({
+      next: (r) => {
+        this.checkingInvoice.set(false);
+        this.notices.success('Checked Erezer Invoice', r.message);
+        this.orderService.getAdminOrder(order.id).subscribe({ next: (o) => this.applyOrder(o) });
+        this.loadTracking(order.id);
+        this.loadInvoiceMark(order.id);
+      },
+      error: (err) => {
+        this.checkingInvoice.set(false);
+        this.notices.error('Couldn’t check', parseApiError(err));
+      },
+    });
+  }
+
+  /** Brings this order up to Erezer Invoice's status, quietly (the customer was told at the time, or has the parcel). */
+  async matchInvoice(): Promise<void> {
+    const order = this.order();
+    const says = this.invoiceSays();
+    if (!order || !says) return;
+    const ok = await this.confirm.ask({
+      title: `Update this order to ${says}?`,
+      message: 'It matches Erezer Invoice. The customer gets no email or SMS about it.',
+      confirmLabel: `Update to ${says}`,
+    });
+    if (!ok) return;
+    this.invoiceApp.match(order.id).subscribe({
+      next: (r) => {
+        this.notices.success('Updated', r.message);
+        this.orderService.getAdminOrder(order.id).subscribe({ next: (o) => this.applyOrder(o) });
+        this.loadTracking(order.id);
+        this.loadInvoiceMark(order.id);
+      },
+      error: (err) => this.notices.error('Not updated', parseApiError(err)),
     });
   }
 

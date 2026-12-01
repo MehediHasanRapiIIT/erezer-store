@@ -38,7 +38,8 @@ class InvoiceAppSenderTest {
     private final InvoiceAppClient client = mock(InvoiceAppClient.class);
     private final OrderRepository orders = mock(OrderRepository.class);
     private final OrderInvoiceSendRepository sent = mock(OrderInvoiceSendRepository.class);
-    private final InvoiceAppSender sender = new InvoiceAppSender(settings, builder, client, orders, sent);
+    private final InvoiceStatusSync statusSync = mock(InvoiceStatusSync.class);
+    private final InvoiceAppSender sender = new InvoiceAppSender(settings, builder, client, orders, sent, statusSync);
 
     private final Connection to = new Connection("http://invoice.test", "ezs_key");
 

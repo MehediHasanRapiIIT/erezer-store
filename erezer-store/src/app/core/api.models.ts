@@ -696,6 +696,8 @@ export interface OrderTracking {
   currentStatus: OrderStatus;
   courierName: string | null;
   trackingNumber: string | null;
+  /** The courier's tracking page for the parcel, when known. */
+  trackingUrl?: string | null;
   history: OrderStatusHistoryEntry[];
   allowedCustomerNextStates: OrderStatus[];
 }

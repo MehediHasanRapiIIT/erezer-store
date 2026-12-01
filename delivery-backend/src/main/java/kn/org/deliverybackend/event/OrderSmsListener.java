@@ -52,6 +52,7 @@ public class OrderSmsListener {
 
     @EventListener
     public void onOrderStatusChanged(OrderStatusChangedEvent event) {
+        if (event.isQuiet()) return;   // a record catching up: nothing to tell the customer
         OrderStatus to = event.getToStatus() == null ? null : event.getToStatus().normalize();
         if (to == null || !SMS_STATUSES.contains(to)) {
             return;

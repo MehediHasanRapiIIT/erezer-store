@@ -74,6 +74,33 @@ import { parseApiError } from '../../core/utils/api-error.util';
             {{ testing() ? 'Checking…' : 'Test the connection' }}
           </button>
         </div>
+        <div class="rounded-lg border border-gray-200 p-4 space-y-2" data-testid="invoice-app-sync">
+          <label class="flex items-start gap-3 text-sm">
+            <input type="checkbox" class="mt-0.5 h-4 w-4" [checked]="s.statusSync" (change)="setSync($any($event.target).checked)"
+              [disabled]="saving()" data-testid="invoice-app-sync-switch" />
+            <span>
+              <span class="font-medium text-gray-800">Take order statuses from Erezer Invoice</span>
+              <span class="block text-xs text-gray-500">
+                Sent orders follow Erezer Invoice: when staff change a status there (or Steadfast delivers), it changes here within
+                2 minutes, and the customer gets the usual email and SMS, with the Steadfast tracking number. Their status is then
+                changed only in Erezer Invoice. If a customer cancels on the website, Erezer Invoice is told.
+              </span>
+            </span>
+          </label>
+          @if (s.statusSync && s.connected) {
+            <p class="text-xs text-gray-500" data-testid="invoice-app-last-check">
+              @if (s.lastCheckedAt) { Last checked {{ ago(s.lastCheckedAt) }}. } @else { Not checked yet. }
+            </p>
+            @if (s.lastError) {
+              <p class="rounded-md bg-red-50 px-3 py-2 text-xs text-red-700" data-testid="invoice-app-sync-error">{{ s.lastError }}</p>
+            }
+            <button type="button" (click)="checkNow()" [disabled]="checking()" data-testid="invoice-app-check-now"
+              class="px-3 py-1.5 text-sm font-medium text-gray-700 border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-50">
+              {{ checking() ? 'Checking…' : 'Check for updates now' }}
+            </button>
+          }
+        </div>
+
         @if (testResult(); as t) {
           <p class="rounded-md px-3 py-2 text-sm" data-testid="invoice-app-test-result"
             [class]="t.ok ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'">{{ t.message }}</p>
@@ -97,6 +124,7 @@ export class InvoiceAppSectionComponent implements OnInit {
   protected readonly saving = signal(false);
   protected readonly testing = signal(false);
   protected readonly testResult = signal<{ ok: boolean; message: string } | null>(null);
+  protected readonly checking = signal(false);
 
   ngOnInit(): void {
     this.api.get().subscribe({
@@ -134,6 +162,40 @@ export class InvoiceAppSectionComponent implements OnInit {
         this.testResult.set({ ok: false, message: parseApiError(err) });
       },
     });
+  }
+
+  protected setSync(on: boolean): void {
+    this.store({ statusSync: on }, on ? 'Statuses come from Erezer Invoice' : 'Statuses are changed here again');
+  }
+
+  protected checkNow(): void {
+    this.checking.set(true);
+    this.api.checkNow().subscribe({
+      next: (r) => {
+        this.checking.set(false);
+        this.notices.success('Checked Erezer Invoice', r.message);
+        this.reload();
+      },
+      error: (err) => {
+        this.checking.set(false);
+        this.notices.error('Couldn’t check', parseApiError(err));
+        this.reload();
+      },
+    });
+  }
+
+  /** "2 minutes ago", "just now". */
+  protected ago(iso: string): string {
+    const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+    if (minutes < 1) return 'just now';
+    if (minutes < 60) return `${minutes} minute${minutes === 1 ? '' : 's'} ago`;
+    return new Date(iso).toLocaleString('en-GB', {
+      day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Dhaka',
+    });
+  }
+
+  private reload(): void {
+    this.api.get().subscribe({ next: (s) => this.settings.set(s) });
   }
 
   private store(change: InvoiceAppChange, done: string): void {

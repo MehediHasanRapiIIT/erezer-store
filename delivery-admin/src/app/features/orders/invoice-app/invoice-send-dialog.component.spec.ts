@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { InvoiceSendResult } from '../../../core/services/invoice-app.service';
+import { InvoiceSendResult, InvoiceSentMark, invoiceStatusLabel } from '../../../core/services/invoice-app.service';
+import { InvoiceMarkComponent } from './invoice-mark.component';
 import { InvoiceSendDialogComponent, summarise } from './invoice-send-dialog.component';
 import { buildPermissionGraph } from '../../staff/permission-deps';
 
@@ -55,5 +56,41 @@ describe('Send to Erezer Invoice', () => {
     const graph = buildPermissionGraph(['orders.view', 'orders.invoice_app.send', 'settings.view', 'settings.invoice_app']);
     expect(graph.needs('orders.invoice_app.send')).toContain('orders.view');
     expect(graph.needs('settings.invoice_app')).toContain('settings.view');
+  });
+});
+
+const mark = (extra: Partial<InvoiceSentMark> = {}): InvoiceSentMark => ({
+  invoiceOrderId: 153, sentAt: '2026-12-01T08:00:00Z', sentBy: 'Admin', missingPhotos: 0,
+  invoiceStatus: 'PROCESSING', statusFollowsInvoice: true, cancelPending: false, cancelProblem: null, canMatch: false, ...extra,
+});
+
+function render(m: InvoiceSentMark, shopStatus: string): HTMLElement {
+  const fixture = TestBed.createComponent(InvoiceMarkComponent);
+  fixture.componentRef.setInput('mark', m);
+  fixture.componentRef.setInput('shopStatus', shopStatus);
+  fixture.detectChanges();
+  return fixture.nativeElement;
+}
+
+describe('In Invoice badge', () => {
+  it('names Erezer Invoice statuses as it does', () => {
+    expect(invoiceStatusLabel('ON_HOLD')).toBe('On hold');
+    expect(invoiceStatusLabel('OUT_FOR_DELIVERY')).toBe('Out for delivery');
+  });
+
+  it('says nothing more when both agree', () => {
+    const el = render(mark(), 'PROCESSING');
+    expect(el.textContent).toContain('In Invoice ✓');
+    expect(el.querySelector('[data-testid="invoice-mark-status"]')).toBeNull();
+  });
+
+  it('shows Erezer Invoice’s status when it differs', () => {
+    const el = render(mark({ invoiceStatus: 'ON_HOLD' }), 'ACCEPTED');
+    expect(el.querySelector('[data-testid="invoice-mark-status"]')?.textContent).toContain('Invoice: On hold');
+  });
+
+  it('warns about a cancel that came too late', () => {
+    const el = render(mark({ invoiceStatus: 'SHIPPED', cancelProblem: 'Stop the parcel there if you can.' }), 'CANCELLED');
+    expect(el.querySelector('[data-testid="invoice-mark-cancel-problem"]')).not.toBeNull();
   });
 });

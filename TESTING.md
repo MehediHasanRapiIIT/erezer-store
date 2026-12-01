@@ -630,6 +630,45 @@ Permissions:
 
 Every send and settings change is in the **Activity log**; the key never is.
 
+### Statuses coming back
+
+With **Take order statuses from Erezer Invoice** on (Settings → Erezer Invoice,
+on by default), the shop asks Erezer Invoice every 2 minutes for status
+changes of the orders it sent (`InvoiceStatusSync`; **Check for updates now**
+does it at once).
+
+| In Erezer Invoice | In the shop |
+|---|---|
+| Accepted, Call confirmation, Processing, Out for delivery, Delivered, Cancelled, Returned | The same, with the usual email, SMS and app notification; Cancelled puts stock back |
+| Shipped | Shipped, with the courier, tracking number and, for Steadfast, `https://steadfast.com.bd/t/<code>` (in the email and on the customer's order page) |
+| Hold, or a step skipped | Hold: the shop order stays. Skipped steps: it jumps straight there, one email |
+| Moved back (forced) | Not applied; the order page shows "Erezer Invoice says: …" |
+
+- A sent order's **status is changed only in Erezer Invoice**: the shop's
+  status box gives way to a note, and the server refuses a change.
+- Erezer Invoice's notes stay there: the customer sees a status change's note,
+  so none goes along. The timeline says "Erezer Invoice: (staff name)".
+- **A customer who cancels on the website**: Erezer Invoice cancels its copy
+  at once. If the parcel has already left, it keeps it, adds "Stop the
+  parcel" to the order and notifies staff; the shop shows **Cancelled too late**.
+  If Erezer Invoice can't be reached, the cancel waits and goes at the next check.
+- Turning the switch off: nothing comes back and staff change statuses here again.
+- **Start from now:** the first check after the switch is turned on (after
+  the deploy, or off and on again) only notes where each sent order stands in
+  Erezer Invoice. It moves no order and sends no email, so old changes never
+  send customers late messages. New changes after that apply as usual.
+- **Match Erezer Invoice:** when an order changed there before statuses started
+  coming back (Delivered there, Placed here), the order page offers
+  **Match Erezer Invoice: Delivered**. It updates the shop quietly: no email,
+  SMS or app notification. It needs the same permission as changing a status.
+
+Rehearsal of the live deploy (`e2e_start_from_now.py`, 15/15) and the Match
+button in the browser (0 emails) passed on 2026-12-01.
+
+End-to-end script (local, emails to Mailpit): every case above passed 38/38 on
+2026-12-01. Tests: `InvoiceStatusSyncTest`, `OrderStatusTest`, and in Erezer
+Invoice `ShopOrderIntegrationTest`.
+
 Tests:
 - Shop: `InvoiceOrderBuilderTest`, `InvoiceAppSenderTest`, `InvoiceAppClientTest`
   (a small local server plays Erezer Invoice), and `AdminPermissionSecurityTest`

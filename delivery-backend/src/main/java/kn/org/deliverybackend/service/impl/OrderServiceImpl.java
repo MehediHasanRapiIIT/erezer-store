@@ -563,6 +563,7 @@ public class OrderServiceImpl implements OrderService {
                 .currentStatus(current.normalize().name())
                 .courierName(order.getCourierName())
                 .trackingNumber(order.getTrackingNumber())
+                .trackingUrl(order.getTrackingUrl())
                 .history(history)
                 .allowedCustomerNextStates(customerAllowed)
                 .cancellationDeadline(null)

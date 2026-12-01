@@ -11,6 +11,12 @@ export interface InvoiceAppSettings {
   keyHint: string | null;
   /** An address and a key are both saved. */
   connected: boolean;
+  /** Statuses changed in Erezer Invoice come back here (and are changed there only). */
+  statusSync: boolean;
+  /** When the shop last asked Erezer Invoice for new statuses. */
+  lastCheckedAt: string | null;
+  /** Why that check failed; null when it worked. */
+  lastError: string | null;
 }
 
 export interface InvoiceAppChange {
@@ -19,6 +25,7 @@ export interface InvoiceAppChange {
   /** A new key; leave out to keep the saved one. */
   key?: string;
   removeKey?: boolean;
+  statusSync?: boolean;
 }
 
 export type InvoiceSendOutcome = 'SENT' | 'ALREADY_THERE' | 'FAILED';
@@ -42,6 +49,24 @@ export interface InvoiceSentMark {
   sentAt: string;
   sentBy: string | null;
   missingPhotos: number;
+  /** Its status in Erezer Invoice as last heard, e.g. "ON_HOLD". */
+  invoiceStatus: string | null;
+  /** Its status is changed in Erezer Invoice, not here. */
+  statusFollowsInvoice: boolean;
+  /** The customer cancelled and Erezer Invoice hasn't been told yet. */
+  cancelPending: boolean;
+  /** The customer cancelled, but Erezer Invoice had already shipped it. */
+  cancelProblem: string | null;
+  /** Erezer Invoice is ahead and staff may bring the shop's order up to it. */
+  canMatch: boolean;
+}
+
+/** How Erezer Invoice names a status: "On hold", "Call confirmed", "Out for delivery". */
+export function invoiceStatusLabel(status: string | null | undefined): string {
+  if (!status) return '';
+  if (status === 'ON_HOLD') return 'On hold';
+  const text = status.replace(/_/g, ' ').toLowerCase();
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /** The most orders one send takes (the server's limit too). */
@@ -63,6 +88,16 @@ export class InvoiceAppService {
   /** Asks Erezer Invoice whether it accepts the saved key; changes nothing there. */
   test(): Observable<{ message: string }> {
     return this.http.post<{ message: string }>(`${this.base}/test`, {});
+  }
+
+  /** Asks Erezer Invoice for status changes now. */
+  checkNow(): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${this.base}/check-now`, {});
+  }
+
+  /** Brings the order up to its status in Erezer Invoice, without messaging the customer. */
+  match(orderId: string): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${this.base}/orders/${orderId}/match`, {});
   }
 
   /** Whether there is anywhere to send to (needs "Send orders to Erezer Invoice"). */

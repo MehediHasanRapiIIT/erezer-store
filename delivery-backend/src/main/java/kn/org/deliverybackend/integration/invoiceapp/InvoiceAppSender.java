@@ -45,6 +45,7 @@ public class InvoiceAppSender {
     private final InvoiceAppClient client;
     private final OrderRepository orderRepository;
     private final OrderInvoiceSendRepository sentRepository;
+    private final InvoiceStatusSync statusSync;
 
     /** Checks the saved address and key with Erezer Invoice. */
     public void test() {
@@ -119,8 +120,15 @@ public class InvoiceAppSender {
     public Map<UUID, SentMark> marks(Collection<UUID> orderIds) {
         Map<UUID, SentMark> marks = new LinkedHashMap<>();
         if (orderIds == null || orderIds.isEmpty()) return marks;
-        for (OrderInvoiceSend s : sentRepository.findAllById(orderIds)) {
-            marks.put(s.getOrderId(), new SentMark(s.getInvoiceOrderId(), s.getSentAt(), s.getSentByName(), s.getMissingPhotos()));
+        boolean follows = statusSync.active();
+        List<OrderInvoiceSend> rows = sentRepository.findAllById(orderIds);
+        Map<UUID, String> shopStatus = new java.util.HashMap<>();
+        orderRepository.findAllById(rows.stream().map(OrderInvoiceSend::getOrderId).toList())
+                .forEach(o -> shopStatus.put(o.getId(), o.getOrderStatus()));
+        for (OrderInvoiceSend s : rows) {
+            boolean canMatch = follows && statusSync.canMatch(shopStatus.get(s.getOrderId()), s.getInvoiceStatus());
+            marks.put(s.getOrderId(), new SentMark(s.getInvoiceOrderId(), s.getSentAt(), s.getSentByName(), s.getMissingPhotos(),
+                    s.getInvoiceStatus(), follows, s.isCancelPending(), s.getCancelProblem(), canMatch));
         }
         return marks;
     }
