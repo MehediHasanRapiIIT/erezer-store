@@ -54,4 +54,12 @@ public class OrderInvoiceSend {
     /** The customer cancelled here, but Erezer Invoice had already shipped it. */
     @Column(name = "cancel_problem", length = 500)
     private String cancelProblem;
+
+    /** A change made here that Erezer Invoice hasn't got yet (it couldn't be reached). */
+    @Column(name = "edit_pending", nullable = false)
+    private boolean editPending;
+
+    /** Why the last change (either way) didn't fully go through; null when it did. */
+    @Column(name = "edit_problem", length = 500)
+    private String editProblem;
 }

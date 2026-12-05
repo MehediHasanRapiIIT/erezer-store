@@ -89,9 +89,13 @@ public class AdminInvoiceAppController {
                     + (result.seen() == 1 ? " sent order stands" : " sent orders stand")
                     + " in Erezer Invoice, without changing anything here. New changes come across from now on."));
         }
-        return ResponseEntity.ok(MessageResponseDTO.of(result.applied() == 0
-                ? "Up to date: no order statuses changed."
-                : result.applied() + (result.applied() == 1 ? " order status updated." : " order statuses updated.")));
+        if (result.applied() == 0 && result.edited() == 0) {
+            return ResponseEntity.ok(MessageResponseDTO.of("Up to date: nothing changed in Erezer Invoice."));
+        }
+        java.util.List<String> parts = new java.util.ArrayList<>();
+        if (result.applied() > 0) parts.add(result.applied() + (result.applied() == 1 ? " order status updated" : " order statuses updated"));
+        if (result.edited() > 0) parts.add(result.edited() + (result.edited() == 1 ? " order changed" : " orders changed"));
+        return ResponseEntity.ok(MessageResponseDTO.of(String.join(", ", parts) + "."));
     }
 
     /**

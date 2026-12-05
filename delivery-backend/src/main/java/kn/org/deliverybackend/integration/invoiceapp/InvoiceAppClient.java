@@ -76,6 +76,33 @@ public class InvoiceAppClient {
     }
 
     public Reply send(Connection to, InvoiceOrderBuilder.Prepared order) {
+        MultiValueMap<String, Object> parts = parts(order);
+        JsonNode answer = exchange(() -> http.post()
+                .uri(to.url() + "/api/integrations/shop/orders")
+                .header(KEY_HEADER, to.key())
+                .contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(parts)
+                .retrieve()
+                .onStatus(HttpStatusCode::isError, (req, res) -> { throw failure(res.getStatusCode().value(), body(res)); })
+                .body(JsonNode.class));
+        return reply(answer);
+    }
+
+    /** The shop changed an order it sent: Erezer Invoice takes the order as it is now (UPDATED, or FAILED and why). */
+    public Reply update(Connection to, String orderNumber, InvoiceOrderBuilder.Prepared order) {
+        MultiValueMap<String, Object> parts = parts(order);
+        JsonNode answer = exchange(() -> http.put()
+                .uri(to.url() + "/api/integrations/shop/orders/{n}", orderNumber)
+                .header(KEY_HEADER, to.key())
+                .contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(parts)
+                .retrieve()
+                .onStatus(HttpStatusCode::isError, (req, res) -> { throw failure(res.getStatusCode().value(), body(res)); })
+                .body(JsonNode.class));
+        return reply(answer);
+    }
+
+    private MultiValueMap<String, Object> parts(InvoiceOrderBuilder.Prepared order) {
         MultiValueMap<String, Object> parts = new LinkedMultiValueMap<>();
         HttpHeaders jsonHeaders = new HttpHeaders();
         jsonHeaders.setContentType(MediaType.APPLICATION_JSON);
@@ -98,20 +125,15 @@ public class InvoiceAppClient {
                 parts.add("item-" + n, new HttpEntity<>(file, fileHeaders));
             }
         }
+        return parts;
+    }
 
-        JsonNode answer = exchange(() -> http.post()
-                .uri(to.url() + "/api/integrations/shop/orders")
-                .header(KEY_HEADER, to.key())
-                .contentType(MediaType.MULTIPART_FORM_DATA)
-                .body(parts)
-                .retrieve()
-                .onStatus(HttpStatusCode::isError, (req, res) -> { throw failure(res.getStatusCode().value(), body(res)); })
-                .body(JsonNode.class));
+    private static Reply reply(JsonNode answer) {
         if (answer == null || !answer.hasNonNull("outcome")) {
             throw new UnreachableException("Erezer Invoice gave an answer the shop didn't understand. Is the address right?");
         }
         Outcome outcome = switch (answer.get("outcome").asText()) {
-            case "CREATED" -> Outcome.SENT;
+            case "CREATED", "UPDATED" -> Outcome.SENT;
             case "EXISTS" -> Outcome.ALREADY_THERE;
             default -> Outcome.FAILED;
         };
@@ -146,6 +168,40 @@ public class InvoiceAppClient {
         }
         try {
             return json.treeToValue(page, StatusPage.class);
+        } catch (Exception e) {
+            throw new UnreachableException("Erezer Invoice gave an answer the shop didn't understand. Is the address right?");
+        }
+    }
+
+    /** A staff edit in Erezer Invoice of one of the shop's orders, with the order as it is now. */
+    public record OrderEdit(long id, String orderNumber, String editedByName, java.time.Instant editedAt, String status,
+                            EditCustomer customer, java.math.BigDecimal deliveryCharge, java.math.BigDecimal discount,
+                            java.util.List<EditItem> items) {
+    }
+
+    public record EditCustomer(String name, String phone, String email, String address) {
+    }
+
+    public record EditItem(String productName, String productCode, String color, String size,
+                           java.math.BigDecimal unitPrice, int quantity) {
+    }
+
+    public record EditPage(java.util.List<OrderEdit> edits, boolean more) {
+    }
+
+    /** Staff edits of the shop's orders in Erezer Invoice after edit {@code after}, oldest first. */
+    public EditPage orderEdits(Connection to, long after, int limit) {
+        JsonNode page = exchange(() -> http.get()
+                .uri(to.url() + "/api/integrations/shop/order-edits?after={a}&limit={l}", after, limit)
+                .header(KEY_HEADER, to.key())
+                .retrieve()
+                .onStatus(HttpStatusCode::isError, (req, res) -> { throw failure(res.getStatusCode().value(), body(res)); })
+                .body(JsonNode.class));
+        if (page == null || !page.has("edits")) {
+            throw new UnreachableException("Erezer Invoice gave an answer the shop didn't understand. Is the address right?");
+        }
+        try {
+            return json.treeToValue(page, EditPage.class);
         } catch (Exception e) {
             throw new UnreachableException("Erezer Invoice gave an answer the shop didn't understand. Is the address right?");
         }

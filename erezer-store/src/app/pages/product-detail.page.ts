@@ -198,7 +198,7 @@ import { RevealDirective } from '../core/reveal.directive';
 
               <!-- The product's own options: colour as swatches, anything else as buttons.
                    One of each is always chosen; a choice with nothing in stock is greyed. -->
-              @for (option of productOptions(); track option.id) {
+              @for (option of shownOptions(); track option.id) {
                 <div class="space-y-3" data-testid="option-picker" [attr.data-option]="option.name">
                   <p class="text-sm font-medium">
                     {{ option.name }}<span class="ml-1 text-neutral-500 dark:text-neutral-400">· {{ choiceName(option) }}</span>
@@ -272,7 +272,7 @@ import { RevealDirective } from '../core/reveal.directive';
                 <div class="space-y-3">
                   <div class="flex items-center justify-between">
                     <p class="text-sm font-medium">
-                      Size<span class="ml-1 text-neutral-500 dark:text-neutral-400">{{ selectedSize() ? '· ' + selectedSize() : (customSelected() ? '· Custom' : '') }}</span>
+                      {{ isCouple() ? 'His size' : 'Size' }}<span class="ml-1 text-neutral-500 dark:text-neutral-400">{{ selectedSize() ? '· ' + selectedSize() : (customSelected() ? '· Custom' : '') }}</span>
                     </p>
                     @if (sizeChart() && sizeChart()!.rows.length > 0) {
                       <button type="button" (click)="openSizeGuide()" class="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-neutral-500 underline underline-offset-4 hover:text-neutral-900 dark:hover:text-neutral-100">
@@ -311,6 +311,35 @@ import { RevealDirective } from '../core/reveal.directive';
                         [class.hover:border-neutral-400]="!customSelected()">Custom</button>
                     }
                   </div>
+
+                  <!-- couple product: her size, in the same fit and colour as his -->
+                  @if (isCouple()) {
+                    <div class="space-y-3 pt-1" data-testid="her-size-picker">
+                      <p class="text-sm font-medium">
+                        Her size<span class="ml-1 text-neutral-500 dark:text-neutral-400">{{ herSize() ? '· ' + herSize() : '' }}</span>
+                      </p>
+                      <div class="flex flex-wrap gap-2">
+                        @for (s of herSizes(); track s) {
+                          <button type="button" (click)="selectHerSize(s)" [disabled]="!isHerSizeAvailable(s)"
+                            [attr.data-testid]="'her-size-' + s"
+                            class="min-w-12 rounded-xl border px-4 py-2.5 text-sm font-medium transition"
+                            [class.border-neutral-900]="herSize() === s"
+                            [class.bg-neutral-900]="herSize() === s"
+                            [class.text-white]="herSize() === s"
+                            [class.dark:border-white]="herSize() === s"
+                            [class.dark:bg-white]="herSize() === s"
+                            [class.dark:text-black]="herSize() === s"
+                            [class.border-neutral-200]="herSize() !== s"
+                            [class.dark:border-neutral-700]="herSize() !== s"
+                            [class.hover:border-neutral-400]="herSize() !== s && isHerSizeAvailable(s)"
+                            [class.opacity-40]="!isHerSizeAvailable(s)"
+                            [class.line-through]="!isHerSizeAvailable(s)">{{ s }}</button>
+                        } @empty {
+                          <p class="text-sm text-neutral-500">Her piece isn't available in this fit or colour right now.</p>
+                        }
+                      </div>
+                    </div>
+                  }
 
                   <!-- custom measurements panel -->
                   @if (customSelected()) {
@@ -921,6 +950,57 @@ export class ProductDetailPage implements OnInit {
   /** The fits this product comes in, Drop Shoulder first; empty when it has none. */
   // ── the product's own options: colour, and anything else ──────────────────
   protected readonly productOptions = computed<ApiProductOption[]>(() => this.product()?.options ?? []);
+  /** A couple product ("his & her"): the built-in option For: Him / Her; the customer picks his size and her size. */
+  protected readonly isCouple = computed(() => this.productOptions().some((o) => o.id === ProductDetailPage.COUPLE));
+  /** The options the customer chooses (colour…): all but the couple one, which the size rows stand for. */
+  protected readonly shownOptions = computed(() => this.productOptions().filter((o) => o.id !== ProductDetailPage.COUPLE));
+  private static readonly COUPLE = 'couple';
+
+  // ── couple product: her size ────────────────────────────────────────────────
+  protected readonly herSize = signal<string | null>(null);
+  /** Her pieces in the chosen fit and colour. */
+  private readonly herVariants = computed(() => {
+    if (!this.isCouple()) return [] as ApiVariant[];
+    const chosen = this.selectedChoices();
+    const others = this.shownOptions();
+    const fit = this.selectedFit();
+    const fits = this.availableFits().length > 0;
+    return this.variants().filter((v) =>
+      (v.options ?? []).some((c) => c.optionId === ProductDetailPage.COUPLE && c.valueId === 'her')
+      && others.every((o) => (v.options ?? []).some((c) => c.optionId === o.id && c.valueId === chosen[o.id]))
+      && (!fits || v.fit === fit));
+  });
+  protected readonly herSizes = computed(() =>
+    ProductDetailPage.inSizeOrder([...new Set(this.herVariants().map((v) => v.size).filter((s): s is string => !!s))]));
+  protected readonly herVariant = computed<ApiVariant | null>(() =>
+    this.herVariants().find((v) => (v.size ?? null) === this.herSize()) ?? null);
+
+  protected isHerSizeAvailable(size: string): boolean {
+    return this.herVariants().some((v) => v.size === size && (v.stockQuantity == null || v.stockQuantity > 0));
+  }
+
+  protected selectHerSize(size: string): void {
+    this.herSize.set(size);
+  }
+
+  /** After the fit or colour changes: her size stays when that combination has it, else she picks again. */
+  private keepHerSize(): void {
+    const size = this.herSize();
+    if (size && !this.isHerSizeAvailable(size)) this.herSize.set(null);
+  }
+
+  /** Conventional clothing size order; unknown values after, alphabetically. */
+  private static inSizeOrder(sizes: string[]): string[] {
+    const order = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
+    return [...sizes].sort((a, b) => {
+      const ia = order.indexOf(a);
+      const ib = order.indexOf(b);
+      if (ia >= 0 && ib >= 0) return ia - ib;
+      if (ia >= 0) return -1;
+      if (ib >= 0) return 1;
+      return a.localeCompare(b);
+    });
+  }
   /** The choice made for each option: option id to value id. One of each, once the variants have loaded. */
   protected readonly selectedChoices = signal<Record<string, string>>({});
   /** The variants of the chosen combination: every variant, for a product with no options. */
@@ -955,6 +1035,7 @@ export class ProductDetailPage implements OnInit {
     if (!(size && this.isSizeAvailable(size))) {
       this.selectedSize.set(this.availableSizes().find((s) => this.isSizeAvailable(s)) ?? null);
     }
+    this.keepHerSize();
     // The chosen colour's pictures, from the first.
     const first = this.images()[0];
     if (first) this.selectedImageId.set(first.id);
@@ -1040,6 +1121,7 @@ export class ProductDetailPage implements OnInit {
     const size = this.selectedSize();
     this.selectedFit.set(fit);
     this.customSelected.set(false);
+    this.keepHerSize();
     if (size && this.isSizeAvailable(size)) return;
     this.selectedSize.set(this.availableSizes().find((s) => this.isSizeAvailable(s)) ?? null);
   }
@@ -1068,7 +1150,8 @@ export class ProductDetailPage implements OnInit {
   });
 
   // ── custom sizing computed ──────────────────────────────────────────────────
-  protected readonly customEnabled    = computed(() => !!this.product()?.customSizeEnabled);
+  // Made to measure isn't offered for a couple product: two people's measurements would be needed.
+  protected readonly customEnabled    = computed(() => !!this.product()?.customSizeEnabled && !this.isCouple());
   protected readonly customSurchargeAmt = computed(() => this.product()?.customSizeSurcharge ?? 0);
   protected readonly customNoteText   = computed(() => this.product()?.customSizeNote?.trim() || 'Enter Custom Measurements');
   /** Measurement inputs mirror the (global) size-chart columns; fall back to Chest/Length. */
@@ -1208,6 +1291,10 @@ export class ProductDetailPage implements OnInit {
     if (this.customSelected()) return this.customEnabled() && this.customValid();
     const hasVariants = this.variants().length > 0;
     if (hasVariants && !this.selectedVariant()) return false;
+    if (this.isCouple()) {
+      const her = this.herVariant();
+      if (!her || (her.stockQuantity != null && her.stockQuantity <= 0)) return false;
+    }
     const status = this.effectiveStockStatus();
     return status !== 'OUT_OF_STOCK';
   });
@@ -1215,9 +1302,10 @@ export class ProductDetailPage implements OnInit {
   protected readonly addToCartLabel = computed(() => {
     if (this.customSelected()) return this.customValid() ? 'Add to cart' : 'Enter measurements';
     if (this.variants().length > 0 && !this.selectedVariant()) {
-      if (this.availableSizes().length > 0 && !this.selectedSize()) return 'Select a size';
+      if (this.availableSizes().length > 0 && !this.selectedSize()) return this.isCouple() ? 'Select his size' : 'Select a size';
       return 'Select options';
     }
+    if (this.isCouple() && !this.herVariant()) return 'Select her size';
     if (this.effectiveStockStatus() === 'OUT_OF_STOCK') return 'Out of stock';
     return 'Add to cart';
   });
@@ -1358,6 +1446,9 @@ export class ProductDetailPage implements OnInit {
         const opening = vs.find((v) => (v.options ?? []).length > 0 && (v.stockQuantity == null || v.stockQuantity > 0))
           ?? vs.find((v) => (v.options ?? []).length > 0);
         this.selectedChoices.set(Object.fromEntries((opening?.options ?? []).map((c) => [c.optionId, c.valueId])));
+        // A couple product: the size row is his; her size has a row of its own.
+        if (this.isCouple()) this.selectedChoices.update((c) => ({ ...c, [ProductDetailPage.COUPLE]: 'him' }));
+        this.herSize.set(null);
         const firstImage = this.images()[0];
         if (firstImage && opening) this.selectedImageId.set(firstImage.id);
         // A product that comes in fits opens on Drop Shoulder, or on the one fit it has.
@@ -1647,7 +1738,13 @@ export class ProductDetailPage implements OnInit {
     const chosenSize = this.selectedSize() ?? variant?.size ?? null;
     const sizeLabel = chosenSize ?? (variant?.optionLabel ? '' : 'One Size');
     const fitAndSize = variant?.fit ? [this.fitLabelOf(variant.fit), sizeLabel].filter(Boolean).join(' / ') : sizeLabel;
-    const variantLabel = [variant?.optionLabel, fitAndSize].filter(Boolean).join(' / ');
+    // A couple product: "Black / Drop Shoulder / His L · Her M", as the server words it.
+    const her = this.isCouple() ? this.herVariant() : null;
+    const variantLabel = her
+      ? [...this.shownOptions().map((o) => this.choiceName(o)), variant?.fit ? this.fitLabelOf(variant.fit) : '',
+         `His ${chosenSize ?? ''} · Her ${her.size ?? ''}`].filter(Boolean).join(' / ')
+      : [variant?.optionLabel, fitAndSize].filter(Boolean).join(' / ');
+    const partnerVariantId = her?.id ?? null;
 
     this.pixel.addToCart(p.id, p.name, this.effectivePrice(p), this.quantity());
 
@@ -1655,6 +1752,7 @@ export class ProductDetailPage implements OnInit {
       const unitPrice = this.effectivePrice(p);
       this.store.addToCart(String(p.id), variantLabel, this.quantity(), {
         variantId,
+        partnerVariantId,
         unitPrice,
         name: variant ? `${p.name} — ${variantLabel}` : p.name,
         // The picture of the colour chosen, when it has one.
@@ -1667,6 +1765,7 @@ export class ProductDetailPage implements OnInit {
       userId,
       productId: String(p.id),
       variantId,
+      partnerVariantId,
       quantity: this.quantity(),
       deliveryInstructions: null
     }).subscribe({

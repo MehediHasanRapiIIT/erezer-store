@@ -43,6 +43,10 @@ public class InvoiceAppSync {
     @Column(name = "started", nullable = false)
     private boolean started;
 
+    /** The last staff edit of an order taken from Erezer Invoice (its id there). */
+    @Column(name = "last_edit", nullable = false)
+    private long lastEdit;
+
     public boolean isOn() {
         return !Boolean.FALSE.equals(enabled);
     }

@@ -44,7 +44,8 @@ class InvoiceStatusSyncTest {
     private final OrderInvoiceSendRepository sentRepository = mock(OrderInvoiceSendRepository.class);
     private final OrderRepository orders = mock(OrderRepository.class);
     private final OrderHistoryService history = mock(OrderHistoryService.class);
-    private final InvoiceStatusSync sync = new InvoiceStatusSync(settings, client, syncRepository, sentRepository, orders, history);
+    private final InvoiceEditSync editSync = mock(InvoiceEditSync.class);
+    private final InvoiceStatusSync sync = new InvoiceStatusSync(settings, client, syncRepository, sentRepository, orders, history, editSync);
 
     private final Connection to = new Connection("http://invoice.test", "ezs_key");
     private final InvoiceAppSync state = new InvoiceAppSync();

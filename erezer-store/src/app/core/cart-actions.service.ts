@@ -21,7 +21,13 @@ export function variantLabel(variant: ApiVariant | null | undefined): string {
 }
 
 /** What happened when a product was added from a suggestion. */
-export type QuickAddResult = 'added' | 'choose-size' | 'unavailable' | 'failed';
+/** 'open-product': a couple product needs his and her size, chosen on its page. */
+export type QuickAddResult = 'added' | 'choose-size' | 'unavailable' | 'failed' | 'open-product';
+
+/** A couple product ("his & her"): its sizes are chosen for him and for her on its page. */
+export function isCoupleProduct(variants: ApiVariant[]): boolean {
+  return variants.some((v) => (v.options ?? []).some((o) => o.optionId === 'couple'));
+}
 
 /**
  * Cart changes shared by the cart page and the cart side panel, so both keep a
@@ -90,6 +96,7 @@ export class CartActionsService {
       switchMap(([p, variants]): Observable<QuickAddResult> => {
         this.variantsByProduct.update((all) => ({ ...all, [productId]: variants }));
         if (!p.isAvailable || (p.stockQuantity != null && p.stockQuantity <= 0)) return of('unavailable');
+        if (isCoupleProduct(variants)) return of<QuickAddResult>('open-product');
         const choices = variants.filter((v) => !!v.size || !!v.optionLabel);
         if (choices.length <= 1) return this.addSize(p, variants[0] ?? null);
         return this.addSize(p, null);
@@ -109,8 +116,14 @@ export class CartActionsService {
     );
   }
 
-  private key(productId: string | number, variantId: number | null | undefined): string {
-    return String(productId) + '|' + (variantId ?? '');
+  private key(productId: string | number, variantId: number | null | undefined, partnerVariantId?: number | null): string {
+    return String(productId) + '|' + (variantId ?? '') + (partnerVariantId != null ? '|' + partnerVariantId : '');
+  }
+
+  /** The server key of a cart line as the cart page knows it (product, size, and her size for a couple product). */
+  private lineKey(productId: string, variantId: number | null, size: string): string {
+    const line = this.store.cart().find((i) => i.productId === productId && i.variantId === variantId && i.size === size);
+    return this.key(productId, variantId, line?.partnerVariantId ?? null);
   }
 
   /** Loads a signed-in customer's cart from the server; guests get an empty list. */
@@ -121,14 +134,15 @@ export class CartActionsService {
       catchError(() => of([] as ApiCartItem[])),
       tap((items) => {
         this.store.loadApiCart(items);
-        this.serverIds = new Map(items.map((i) => [this.key(i.productId, i.variantId), i.cartItemId]));
+        this.serverIds = new Map(items.map((i) => [this.key(i.productId, i.variantId, i.partnerVariantId), i.cartItemId]));
       }),
     );
   }
 
   increase(productId: string, variantId: number | null, size: string, current: number): void {
+    const key = this.lineKey(productId, variantId, size);
     this.store.updateCartQuantity(productId, size, current + 1);
-    this.onServer(productId, variantId, (userId, id) => this.api.incrementCartItem(userId, id));
+    this.onServer(productId, variantId, (userId, id) => this.api.incrementCartItem(userId, id), key);
   }
 
   decrease(productId: string, variantId: number | null, size: string, current: number): void {
@@ -136,13 +150,15 @@ export class CartActionsService {
       this.remove(productId, variantId, size);
       return;
     }
+    const key = this.lineKey(productId, variantId, size);
     this.store.updateCartQuantity(productId, size, current - 1);
-    this.onServer(productId, variantId, (userId, id) => this.api.decrementCartItem(userId, id));
+    this.onServer(productId, variantId, (userId, id) => this.api.decrementCartItem(userId, id), key);
   }
 
   remove(productId: string, variantId: number | null, size: string): void {
+    const key = this.lineKey(productId, variantId, size);
     this.store.removeFromCart(productId, size);
-    this.onServer(productId, variantId, (userId, id) => this.api.removeCartItem(userId, id));
+    this.onServer(productId, variantId, (userId, id) => this.api.removeCartItem(userId, id), key);
   }
 
   /** The sizes a product comes in (and their fits); empty when it has none. */
@@ -165,7 +181,8 @@ export class CartActionsService {
     if (!p.isAvailable || (p.stockQuantity != null && p.stockQuantity <= 0)) return of('unavailable');
     return this.sizesOf(p).pipe(
       switchMap((variants): Observable<QuickAddResult> =>
-        variants.length > 1 ? of('choose-size') : this.addSize(p, variants[0] ?? null)),
+        isCoupleProduct(variants) ? of<QuickAddResult>('open-product')
+          : variants.length > 1 ? of('choose-size') : this.addSize(p, variants[0] ?? null)),
     );
   }
 
@@ -193,7 +210,7 @@ export class CartActionsService {
         }).pipe(
           tap((item) => {
             this.store.syncApiCartItem(item);
-            this.serverIds.set(this.key(item.productId, item.variantId), item.cartItemId);
+            this.serverIds.set(this.key(item.productId, item.variantId, item.partnerVariantId), item.cartItemId);
           }),
           map((): QuickAddResult => 'added'),
           catchError(() => of<QuickAddResult>('failed')),
@@ -204,10 +221,10 @@ export class CartActionsService {
 
   /** Runs a server change for a signed-in customer, looking the line id up first when needed. */
   private onServer(productId: string, variantId: number | null,
-                   call: (userId: string, cartItemId: string) => Observable<unknown>): void {
+                   call: (userId: string, cartItemId: string) => Observable<unknown>, lineKey?: string): void {
     const userId = this.auth.userId();
     if (!userId) return;
-    const known = this.serverIds.get(this.key(productId, variantId));
+    const known = this.serverIds.get(lineKey ?? this.key(productId, variantId));
     if (known) {
       call(userId, known).pipe(catchError(() => of(null))).subscribe();
       return;

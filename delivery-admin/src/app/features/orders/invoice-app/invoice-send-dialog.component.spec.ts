@@ -61,7 +61,7 @@ describe('Send to Erezer Invoice', () => {
 
 const mark = (extra: Partial<InvoiceSentMark> = {}): InvoiceSentMark => ({
   invoiceOrderId: 153, sentAt: '2026-12-01T08:00:00Z', sentBy: 'Admin', missingPhotos: 0,
-  invoiceStatus: 'PROCESSING', statusFollowsInvoice: true, cancelPending: false, cancelProblem: null, canMatch: false, ...extra,
+  invoiceStatus: 'PROCESSING', statusFollowsInvoice: true, cancelPending: false, cancelProblem: null, canMatch: false, editPending: false, editProblem: null, editingClosed: false, ...extra,
 });
 
 function render(m: InvoiceSentMark, shopStatus: string): HTMLElement {

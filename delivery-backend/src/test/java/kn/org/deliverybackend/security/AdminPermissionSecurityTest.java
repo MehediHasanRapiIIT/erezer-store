@@ -47,6 +47,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.never;
@@ -99,6 +100,7 @@ class AdminPermissionSecurityTest {
     @MockBean private kn.org.deliverybackend.integration.invoiceapp.InvoiceAppSettingsService invoiceAppSettings;
     @MockBean private kn.org.deliverybackend.integration.invoiceapp.InvoiceAppSender invoiceAppSender;
     @MockBean private kn.org.deliverybackend.integration.invoiceapp.InvoiceStatusSync invoiceStatusSync;
+    @MockBean private kn.org.deliverybackend.integration.invoiceapp.InvoiceEditSync invoiceEditSync;
     @MockBean private StoreSettingsService storeSettingsService;
     @MockBean private kn.org.deliverybackend.integration.keycloak.KeycloakAdminClient keycloak;
 
@@ -291,6 +293,27 @@ class AdminPermissionSecurityTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("changed there")));
         verify(orderHistoryService, never()).updateOrderStatus(any(), any(), any());
+    }
+
+    @Test
+    void aShippedOrderInErezerInvoiceCanNoLongerBeEdited() throws Exception {
+        when(invoiceEditSync.editingClosed(ORDER)).thenReturn(true);
+        moderator("orders.view", "orders.edit");
+        as("mod", put("/admin/orders/" + ORDER).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"deliveryAddress\":\"Banani\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("already shipped")));
+        verify(orderEditService, never()).edit(any(), any(), anyBoolean(), any());
+    }
+
+    @Test
+    void anEditOfASentOrderGoesToErezerInvoice() throws Exception {
+        when(orderEditService.edit(any(), any(), anyBoolean(), any())).thenReturn(java.util.List.of("Address changed"));
+        when(orderHistoryService.getOrderByIdForAdmin(ORDER)).thenReturn(new kn.org.deliverybackend.dto.OrderDTO());
+        moderator("orders.view", "orders.edit");
+        as("mod", put("/admin/orders/" + ORDER).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"deliveryAddress\":\"Banani\"}")).andExpect(status().isOk());
+        verify(invoiceEditSync).pushSoon(ORDER);
     }
 
     // ── settings sections ───────────────────────────────────────────────────

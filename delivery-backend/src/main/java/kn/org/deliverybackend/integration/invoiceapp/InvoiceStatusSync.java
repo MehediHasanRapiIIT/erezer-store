@@ -51,6 +51,7 @@ public class InvoiceStatusSync {
     private final OrderInvoiceSendRepository sentRepository;
     private final OrderRepository orderRepository;
     private final OrderHistoryService orderHistory;
+    private final InvoiceEditSync editSync;
     private final Clock clock = Clock.systemUTC();
     private final AtomicBoolean running = new AtomicBoolean();
 
@@ -58,10 +59,14 @@ public class InvoiceStatusSync {
      * How a check went. {@code error} is why it couldn't finish, null when it did. {@code firstLook}: this was the first
      * check, which only noted each order's status there (seen orders) and changed nothing here.
      */
-    public record Result(int seen, int applied, String error, boolean firstLook) {
+    public record Result(int seen, int applied, String error, boolean firstLook, int edited) {
 
         Result(int seen, int applied, String error) {
-            this(seen, applied, error, false);
+            this(seen, applied, error, false, 0);
+        }
+
+        Result(int seen, int applied, String error, boolean firstLook) {
+            this(seen, applied, error, firstLook, 0);
         }
     }
 
@@ -123,6 +128,7 @@ public class InvoiceStatusSync {
             for (OrderInvoiceSend pending : sentRepository.findByCancelPendingTrue()) {
                 passOnCancel(to, pending);
             }
+            editSync.retryPending(to);
             if (!s.isStarted()) {
                 return firstLook(to, s);
             }
@@ -144,8 +150,10 @@ public class InvoiceStatusSync {
                 syncRepository.save(s);
                 if (!changes.more()) break;
             }
+            // Order changes made there come after its statuses, so a product change lands on the latest status.
+            int edited = editSync.pull(to, s, true);
             s.setLastError(null);
-            return new Result(seen, applied, null);
+            return new Result(seen, applied, null, false, edited);
         } catch (KeyRefusedException | UnreachableException e) {
             s.setLastError(cut(e.getMessage(), 500));
             return new Result(seen, applied, e.getMessage());
@@ -182,6 +190,7 @@ public class InvoiceStatusSync {
             noted++;
         }
         s.setLastChange(after);
+        editSync.pull(to, s, false);   // old order changes there are behind us too
         s.setStarted(true);
         s.setLastError(null);
         log.info("Erezer Invoice: first look, noted {} order(s); changes apply from now on", noted);

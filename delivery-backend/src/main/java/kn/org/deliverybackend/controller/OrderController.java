@@ -27,6 +27,7 @@ public class OrderController {
     private static final java.time.Duration GUEST_WINDOW = java.time.Duration.ofMinutes(10);
 
     private final OrderService orderService;
+    private final kn.org.deliverybackend.integration.invoiceapp.InvoiceEditSync invoiceEditSync;
     private final kn.org.deliverybackend.service.RateLimiterService rateLimiter;
 
     @PostMapping("/{userId}/orders")
@@ -70,7 +71,9 @@ public class OrderController {
             @PathVariable UUID userId,
             @PathVariable UUID orderId,
             @Valid @RequestBody UpdateOrderContactRequestDTO request) {
-        return ResponseEntity.ok(orderService.updateOrderContact(userId, orderId, request));
+        OrderDTO updated = orderService.updateOrderContact(userId, orderId, request);
+        invoiceEditSync.pushSoon(orderId);   // a sent order: Erezer Invoice gets the new address or phone too
+        return ResponseEntity.ok(updated);
     }
 
     @GetMapping("/{userId}/orders/{orderId}/track")

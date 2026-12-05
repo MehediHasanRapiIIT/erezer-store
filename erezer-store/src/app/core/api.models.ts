@@ -258,6 +258,8 @@ export interface ApiCartItem {
   cartItemId: string;
   productId: number;
   variantId: number | null;
+  /** Her size of a couple product (his is variantId). */
+  partnerVariantId?: number | null;
   productName: string;
   imageUrl: string | null;
   quantity: number;
@@ -409,6 +411,8 @@ export interface OrderItemPayload {
   productId: number;
   quantity: number;
   variantId: number | null;
+  /** Her size of a couple product (his is variantId). */
+  partnerVariantId?: number | null;
   /** JSON of custom (made-to-order) measurements; present only for custom lines. */
   customMeasurements?: string | null;
 }

@@ -35,6 +35,8 @@ public class OrderEditRequestDTO {
         private Long productId;
         /** The size/colour/fit of a product being added, when it has any. */
         private Long variantId;
+        /** Her size, when the product being added is a couple product (his is {@code variantId}). */
+        private Long partnerVariantId;
         private Integer quantity;
         /** The price of one; null keeps the line's price (or, for a new line, the shop's price today). */
         private BigDecimal unitPrice;

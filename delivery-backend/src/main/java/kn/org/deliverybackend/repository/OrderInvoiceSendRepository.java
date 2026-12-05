@@ -11,4 +11,7 @@ public interface OrderInvoiceSendRepository extends JpaRepository<OrderInvoiceSe
 
     /** Customer cancellations Erezer Invoice hasn't heard about yet. */
     java.util.List<OrderInvoiceSend> findByCancelPendingTrue();
+
+    /** Changes made here that Erezer Invoice hasn't got yet. */
+    java.util.List<OrderInvoiceSend> findByEditPendingTrue();
 }

@@ -128,7 +128,9 @@ public class InvoiceAppSender {
         for (OrderInvoiceSend s : rows) {
             boolean canMatch = follows && statusSync.canMatch(shopStatus.get(s.getOrderId()), s.getInvoiceStatus());
             marks.put(s.getOrderId(), new SentMark(s.getInvoiceOrderId(), s.getSentAt(), s.getSentByName(), s.getMissingPhotos(),
-                    s.getInvoiceStatus(), follows, s.isCancelPending(), s.getCancelProblem(), canMatch));
+                    s.getInvoiceStatus(), follows, s.isCancelPending(), s.getCancelProblem(), canMatch,
+                    s.isEditPending(), s.getEditProblem(),
+                    follows && InvoiceEditSync.shippedOrDone(shopStatus.get(s.getOrderId()))));
         }
         return marks;
     }

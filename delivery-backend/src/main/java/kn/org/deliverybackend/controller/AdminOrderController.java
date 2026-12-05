@@ -44,6 +44,7 @@ public class AdminOrderController {
     private final kn.org.deliverybackend.service.impl.OrderEditService orderEditService;
     private final CustomerHistoryService customerHistoryService;
     private final kn.org.deliverybackend.integration.invoiceapp.InvoiceStatusSync invoiceStatusSync;
+    private final kn.org.deliverybackend.integration.invoiceapp.InvoiceEditSync invoiceEditSync;
 
     @RequiresPermission(Perm.ORDERS_VIEW)
     @GetMapping("/summary")
@@ -160,12 +161,17 @@ public class AdminOrderController {
     @org.springframework.web.bind.annotation.PutMapping("/{orderId}")
     public ResponseEntity<OrderDTO> editOrder(@PathVariable UUID orderId,
                                               @RequestBody kn.org.deliverybackend.dto.OrderEditRequestDTO request) {
+        if (invoiceEditSync.editingClosed(orderId)) {
+            throw new kn.org.deliverybackend.exception.InvalidRequestException(
+                    "This order is in Erezer Invoice and already shipped, so it can no longer be changed.");
+        }
         String editor = kn.org.deliverybackend.access.StaffAccess.current()
                 .map(staff -> staff.name() != null && !staff.name().isBlank() ? staff.name() : staff.username())
                 .orElse("admin");
         java.util.List<String> changes = orderEditService.edit(orderId, request,
                 kn.org.deliverybackend.access.StaffAccess.has(Perm.ORDERS_REPRICE), editor);
         if (!changes.isEmpty()) {
+            invoiceEditSync.pushSoon(orderId);   // a sent order: Erezer Invoice gets the change too
             OrderDTO edited = orderHistoryService.getOrderByIdForAdmin(orderId);
             kn.org.deliverybackend.access.StaffAccess.describe("Edited order "
                     + (edited.getOrderNumber() != null ? edited.getOrderNumber() : orderId) + " (" + changes.size()

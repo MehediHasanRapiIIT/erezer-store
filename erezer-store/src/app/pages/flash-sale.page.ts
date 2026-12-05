@@ -1,6 +1,6 @@
 import { CurrencyPipe, DatePipe, isPlatformBrowser } from '@angular/common';
 import { Component, computed, DestroyRef, effect, inject, OnDestroy, OnInit, PLATFORM_ID, signal, untracked } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, of, switchMap } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ApiFlashSale, ApiProduct } from '../core/api.models';
@@ -110,6 +110,7 @@ import { CartActionsService } from '../core/cart-actions.service';
 })
 export class FlashSalePage implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly api = inject(ApiService);
   private readonly ecommerce = inject(EcommerceStore);
   private readonly cart = inject(CartActionsService);
@@ -209,6 +210,9 @@ export class FlashSalePage implements OnInit, OnDestroy {
   /** Into the bag at once; a product that comes in sizes gets its size chosen in the cart. */
   protected addToCart(p: ApiProduct): void {
     if (!p.isAvailable) return;
-    this.cart.addFromList(String(p.id)).subscribe();
+    this.cart.addFromList(String(p.id)).subscribe((result) => {
+      // A couple product: his and her size are chosen on its page.
+      if (result === 'open-product') void this.router.navigate(['/product', String(p.id)]);
+    });
   }
 }

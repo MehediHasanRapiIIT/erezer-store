@@ -211,6 +211,12 @@ public class ProductOptionsService {
         Set<String> usedIds = new HashSet<>();
         for (ProductOptionDTO r : requested == null ? List.<ProductOptionDTO>of() : requested) {
             if (r == null) continue;
+            if (CoupleProducts.OPTION_ID.equals(r.getId())) {
+                // The couple option is fixed: "For: Him / Her", always with these ids.
+                if (!names.add("for")) throw new InvalidRequestException("Two options are called For. Keep one.");
+                options.add(CoupleProducts.option());
+                continue;
+            }
             String name = clean(r.getName());
             if (name == null) throw new InvalidRequestException("Give every option a name, such as Colour.");
             if (name.length() > 40) throw new InvalidRequestException("An option's name can be up to 40 letters.");

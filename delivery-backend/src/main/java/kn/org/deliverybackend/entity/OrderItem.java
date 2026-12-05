@@ -37,6 +37,10 @@ public class OrderItem extends AbstractBaseEntity<UUID> {
 
     private Long variantId;
 
+    /** Her piece of a couple product (his is {@link #variantId}); null for any other line. */
+    @Column(name = "partner_variant_id")
+    private Long partnerVariantId;
+
     // Variant attributes snapshotted at order time so the order history stays
     // accurate even if the variant is later edited or soft-deleted.
     private String variantName;

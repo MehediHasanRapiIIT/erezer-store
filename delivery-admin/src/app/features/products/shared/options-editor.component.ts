@@ -8,6 +8,19 @@ const STARTER_COLOURS: [string, string][] = [
   ['Red', '#DC2626'], ['Green', '#15803D'], ['Blue', '#2563EB'], ['Maroon', '#7F1D1D'],
 ];
 
+/**
+ * The built-in option that makes a couple product ("his & her"): the customer picks his size and her size, and the
+ * shop keeps stock for each. Its ids are fixed; the server keeps them.
+ */
+export const COUPLE_OPTION_ID = 'couple';
+export function coupleOption(): ProductOption {
+  return { id: COUPLE_OPTION_ID, name: 'For', kind: 'TEXT', values: [
+    { id: 'him', value: 'Him', hex: null }, { id: 'her', value: 'Her', hex: null }] };
+}
+export function isCoupleProduct(options: ProductOption[]): boolean {
+  return options.some((o) => o.id === COUPLE_OPTION_ID);
+}
+
 /** What is wrong with these options, in plain words, or '' when they can be saved. */
 export function optionsProblem(options: ProductOption[]): string {
   const names = new Set<string>();
@@ -51,7 +64,19 @@ export function combinationCount(options: ProductOption[]): number {
   imports: [FormsModule],
   template: `
     <div class="space-y-3" data-testid="options-editor">
+      <label class="flex items-start gap-3 rounded-lg border border-pink-200 bg-pink-50/50 p-3 text-sm" data-testid="couple-product">
+        <input type="checkbox" class="mt-0.5 h-4 w-4 rounded border-gray-300" [checked]="isCouple()" (change)="toggleCouple()"
+          [disabled]="disabled()" data-testid="couple-product-switch" />
+        <span>
+          <span class="font-medium text-gray-800">Couple product (his &amp; her sizes)</span>
+          <span class="block text-xs text-gray-500">
+            One photo of both pieces, one price for the pair. The customer picks the fit and colour for both, then his size
+            and her size. Stock is kept for each: the sizes list shows Him and Her lines.
+          </span>
+        </span>
+      </label>
       @for (option of options(); track $index; let oi = $index) {
+        @if (option.id !== coupleId) {
         <div class="rounded-lg border border-gray-200 p-3" data-testid="option-card">
           <div class="flex flex-wrap items-end gap-2">
             <label class="text-xs font-medium text-gray-600">
@@ -96,7 +121,9 @@ export function combinationCount(options: ProductOption[]): number {
             }
           </div>
         </div>
-      } @empty {
+        }
+      }
+      @if (otherOptions() === 0) {
         <p class="rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-500" data-testid="options-none">
           No options. This product is sold in its sizes only. Add Colour, or any option of your own, if it comes in more than one.
         </p>
@@ -118,6 +145,22 @@ export function combinationCount(options: ProductOption[]): number {
 export class OptionsEditorComponent {
   readonly options = model<ProductOption[]>([]);
   readonly disabled = input(false);
+  protected readonly coupleId = COUPLE_OPTION_ID;
+
+  protected isCouple(): boolean {
+    return isCoupleProduct(this.options());
+  }
+
+  /** The options besides the couple one: what the "No options" note is about. */
+  protected otherOptions(): number {
+    return this.options().filter((o) => o.id !== COUPLE_OPTION_ID).length;
+  }
+
+  protected toggleCouple(): void {
+    this.options.set(this.isCouple()
+      ? this.options().filter((o) => o.id !== COUPLE_OPTION_ID)
+      : [coupleOption(), ...this.options()]);
+  }
 
   protected hasColour(): boolean {
     return this.options().some((o) => o.kind === 'COLOUR');

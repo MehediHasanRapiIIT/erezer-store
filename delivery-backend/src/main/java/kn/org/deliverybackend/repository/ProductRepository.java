@@ -131,4 +131,7 @@ public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpec
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE Product p SET p.shopRank = :rank WHERE p.id = :id")
     int setShopRank(@Param("id") Long id, @Param("rank") int rank);
+
+    /** The product with this code (codes are unique), for a product typed in Erezer Invoice. */
+    java.util.Optional<kn.org.deliverybackend.entity.Product> findFirstByProductCodeIgnoreCaseAndDeletedFalse(String productCode);
 }

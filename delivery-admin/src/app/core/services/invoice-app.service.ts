@@ -59,6 +59,12 @@ export interface InvoiceSentMark {
   cancelProblem: string | null;
   /** Erezer Invoice is ahead and staff may bring the shop's order up to it. */
   canMatch: boolean;
+  /** A change made here waits for Erezer Invoice (it couldn't be reached). */
+  editPending: boolean;
+  /** Why the last change (either way) didn't fully go through. */
+  editProblem: string | null;
+  /** Shipped (or further): neither side changes the order any more. */
+  editingClosed: boolean;
 }
 
 /** How Erezer Invoice names a status: "On hold", "Call confirmed", "Out for delivery". */

@@ -226,7 +226,10 @@ public class OrderEditService {
         BigDecimal surchargeRemoved = BigDecimal.ZERO;
         for (OrderItem line : new ArrayList<>(lines)) {
             if (kept.contains(line.getId())) continue;
-            if (holdsStock && !isCustom(line)) give(line.getProductId(), line.getVariantId(), nz(line.getQuantity()));
+            if (holdsStock && !isCustom(line)) {
+                give(line.getProductId(), line.getVariantId(), nz(line.getQuantity()));
+                if (line.getPartnerVariantId() != null) give(line.getProductId(), line.getPartnerVariantId(), nz(line.getQuantity()));
+            }
             surchargeRemoved = surchargeRemoved.add(nz(line.getCustomSurcharge()));
             changes.add("Removed: " + describe(line) + " × " + nz(line.getQuantity()));
             orderItemRepository.delete(line);
@@ -241,8 +244,13 @@ public class OrderEditService {
         int had = nz(line.getQuantity());
         if (quantity != had) {
             if (holdsStock && !isCustom(line)) {
-                if (quantity > had) take(line.getProductId(), line.getVariantId(), quantity - had, describe(line));
-                else give(line.getProductId(), line.getVariantId(), had - quantity);
+                if (quantity > had) {
+                    take(line.getProductId(), line.getVariantId(), quantity - had, describe(line));
+                    if (line.getPartnerVariantId() != null) take(line.getProductId(), line.getPartnerVariantId(), quantity - had, describe(line));
+                } else {
+                    give(line.getProductId(), line.getVariantId(), had - quantity);
+                    if (line.getPartnerVariantId() != null) give(line.getProductId(), line.getPartnerVariantId(), had - quantity);
+                }
             }
             changes.add(describe(line) + ": quantity " + had + " → " + quantity);
             line.setQuantity(quantity);
@@ -279,13 +287,22 @@ public class OrderEditService {
             throw new InvalidRequestException("Choose which size or colour of " + product.getName() + " to add.");
         }
         Long variantId = variant == null ? null : variant.getId();
+        Variant her;
+        try {
+            her = CoupleProducts.requirePartner(product, variant, want.getPartnerVariantId(), variantRepository);
+        } catch (kn.org.deliverybackend.exception.InvalidStockOperationException e) {
+            throw new InvalidRequestException(e.getMessage());
+        }
+        Long partnerId = her == null ? null : her.getId();
         for (OrderItem line : lines) {
-            if (!isCustom(line) && product.getId().equals(line.getProductId()) && Objects.equals(variantId, line.getVariantId())) {
+            if (!isCustom(line) && product.getId().equals(line.getProductId()) && Objects.equals(variantId, line.getVariantId())
+                    && Objects.equals(partnerId, line.getPartnerVariantId())) {
                 throw new InvalidRequestException(describe(line) + " is already on this order. Change its quantity instead.");
             }
         }
         for (OrderItem line : added) {
-            if (product.getId().equals(line.getProductId()) && Objects.equals(variantId, line.getVariantId())) {
+            if (product.getId().equals(line.getProductId()) && Objects.equals(variantId, line.getVariantId())
+                    && Objects.equals(partnerId, line.getPartnerVariantId())) {
                 throw new InvalidRequestException(describe(line) + " is in the list twice.");
             }
         }
@@ -307,11 +324,18 @@ public class OrderEditService {
         if (variant != null) {
             String chosen = ProductOptions.variantName(ProductOptions.parse(product.getOptionsJson()),
                     variant.getOptionKey(), variant.getFit(), variant.getSize());
+            if (her != null) {
+                chosen = CoupleProducts.name(ProductOptions.parse(product.getOptionsJson()), variant, her);
+                line.setPartnerVariantId(her.getId());
+            }
             line.setVariantId(variant.getId());
             line.setVariantName(chosen);
             line.setVariantSize(chosen);
         }
-        if (holdsStock) take(product.getId(), variantId, quantity, describe(line));
+        if (holdsStock) {
+            take(product.getId(), variantId, quantity, describe(line));
+            if (partnerId != null) take(product.getId(), partnerId, quantity, describe(line));
+        }
         changes.add("Added: " + describe(line) + " × " + quantity + " at " + taka(price));
         return orderItemRepository.save(line);
     }

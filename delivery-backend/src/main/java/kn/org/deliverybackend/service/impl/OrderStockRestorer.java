@@ -60,6 +60,13 @@ public class OrderStockRestorer {
             if (item.getVariantId() != null) {
                 // Variant lines were decremented on the variant row, not the
                 // product's inventory, so they have to be credited back there.
+                if (item.getPartnerVariantId() != null) {
+                    // Her piece of a couple line comes back too.
+                    variantRepository.findById(item.getPartnerVariantId()).ifPresent(her -> {
+                        her.setStockQuantity((her.getStockQuantity() == null ? 0 : her.getStockQuantity()) + qty);
+                        variantRepository.saveAndFlush(her);
+                    });
+                }
                 variantRepository.findById(item.getVariantId()).ifPresentOrElse(variant -> {
                     int current = variant.getStockQuantity() != null ? variant.getStockQuantity() : 0;
                     variant.setStockQuantity(current + qty);

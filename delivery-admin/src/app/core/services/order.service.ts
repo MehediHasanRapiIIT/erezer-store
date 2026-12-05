@@ -30,7 +30,8 @@ export interface OrderEdit {
   deliveryAddress?: string;
   shippingFee?: number;
   discountAmount?: number;
-  items?: { id: string | null; productId: number | null; variantId: number | null; quantity: number; unitPrice: number | null }[];
+  items?: { id: string | null; productId: number | null; variantId: number | null; partnerVariantId?: number | null;
+    quantity: number; unitPrice: number | null }[];
 }
 
 @Injectable({ providedIn: 'root' })

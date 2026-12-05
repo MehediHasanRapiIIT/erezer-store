@@ -35,6 +35,10 @@ public class Cart extends AbstractBaseEntity<UUID> {
 
     private Long variantId;
 
+    /** Her piece of a couple product (his is {@link #variantId}); null for any other line. */
+    @jakarta.persistence.Column(name = "partner_variant_id")
+    private Long partnerVariantId;
+
     private Integer quantity;
 
     @Column(length = 500)

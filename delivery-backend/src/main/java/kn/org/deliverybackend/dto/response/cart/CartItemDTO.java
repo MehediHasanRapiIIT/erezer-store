@@ -15,6 +15,8 @@ public class CartItemDTO {
     private UUID cartItemId;
     private Long productId;
     private Long variantId;
+    /** Her piece of a couple product (his is {@code variantId}). */
+    private Long partnerVariantId;
     private String productName;
     private String imageUrl;
     private Integer quantity;

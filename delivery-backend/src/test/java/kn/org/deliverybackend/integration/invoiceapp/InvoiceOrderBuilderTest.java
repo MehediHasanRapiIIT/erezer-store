@@ -29,6 +29,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -174,6 +175,34 @@ class InvoiceOrderBuilderTest {
         assertEquals("L", line.size());
         assertNull(line.color());
         assertNull(InvoiceOrderBuilder.size(null, "Black / Drop Shoulder"), "a fit isn't a size");
+    }
+
+    @Test
+    void linesAreKnownByCodeSizeAndColourAsErezerInvoiceKnowsThem() {
+        assertEquals(java.util.Map.of("ts-00012|l|black", tee), builder.linesByKey(order));
+        assertEquals("ts-00012|l|black", InvoiceOrderBuilder.key(" TS-00012", "L ", "Black", "Tee"));
+        assertEquals("name:cap||", InvoiceOrderBuilder.key(null, null, null, "Cap"));
+        assertTrue(InvoiceOrderBuilder.isChargeLine(null, "Custom size charge: Tee"));
+        assertTrue(InvoiceOrderBuilder.isChargeLine(null, "Tax"));
+        assertFalse(InvoiceOrderBuilder.isChargeLine("TX-1", "Tax"));
+    }
+
+    @Test
+    void aProductTypedInErezerInvoiceIsFoundByItsCodeSizeAndColour() {
+        Product product = products.findById(7L).orElseThrow();
+        Variant black = variants.findById(70L).orElseThrow();
+        when(products.findFirstByProductCodeIgnoreCaseAndDeletedFalse("TS-00012")).thenReturn(Optional.of(product));
+        Variant white = new Variant();
+        white.setId(71L);
+        white.setSize("M");
+        white.setOptionKey(ProductOptions.key(Map.of("o1", "v2")));
+        when(variants.findByProductId(7L)).thenReturn(List.of(black, white));
+
+        assertEquals(Optional.of(new InvoiceOrderBuilder.Pick(7L, 71L)), builder.findProduct("TS-00012", "M", "White"));
+        assertEquals(Optional.of(new InvoiceOrderBuilder.Pick(7L, 70L)), builder.findProduct("TS-00012", "l", "black"));
+        assertEquals(Optional.empty(), builder.findProduct("TS-00012", "XL", "Black"), "no such size");
+        assertEquals(Optional.empty(), builder.findProduct("NOPE", "L", "Black"));
+        assertEquals(Optional.empty(), builder.findProduct(null, "L", "Black"));
     }
 
     @Test

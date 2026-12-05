@@ -53,13 +53,18 @@ public class CartServiceImpl implements CartService {
             }
         }
 
+        // A couple product: her size comes with his (same fit and colour).
+        Variant her = CoupleProducts.requirePartner(product, variant, request.getPartnerVariantId(), variantRepository);
+        Long partnerId = her == null ? null : her.getId();
+
         // Price and display name are resolved server-side — never trust the client.
         BigDecimal unitPrice = resolveUnitPrice(product, variant);
-        String displayName = resolveDisplayName(product, variant);
+        String displayName = her == null ? resolveDisplayName(product, variant)
+                : product.getName() + " — " + CoupleProducts.name(ProductOptions.parse(product.getOptionsJson()), variant, her);
         int addQty = request.getQuantity() != null && request.getQuantity() > 0 ? request.getQuantity() : 1;
 
         // Same product+variant increments the existing line; otherwise a new line.
-        Cart cart = cartRepository.findByUserIdAndProductIdAndVariantId(userId, product.getId(), variantId)
+        Cart cart = cartRepository.findByUserIdAndProductIdAndVariantIdAndPartnerVariantId(userId, product.getId(), variantId, partnerId)
                 .map(existing -> {
                     existing.setQuantity(existing.getQuantity() + addQty);
                     return cartRepository.save(existing);
@@ -69,6 +74,7 @@ public class CartServiceImpl implements CartService {
                     newCart.setUserId(userId);
                     newCart.setProductId(product.getId());
                     newCart.setVariantId(variantId);
+                    newCart.setPartnerVariantId(partnerId);
                     newCart.setProductName(displayName);
                     newCart.setImageUrl(product.getImageUrl());
                     newCart.setUnitPrice(unitPrice);
@@ -158,7 +164,8 @@ public class CartServiceImpl implements CartService {
         for (AddToCartRequestDTO item : guestItems) {
             // If the same product+variant exists in the user cart, add guest quantity
             // on top; otherwise create a new line.
-            cartRepository.findByUserIdAndProductIdAndVariantId(userId, item.getProductId(), item.getVariantId())
+            cartRepository.findByUserIdAndProductIdAndVariantIdAndPartnerVariantId(userId, item.getProductId(),
+                            item.getVariantId(), item.getPartnerVariantId())
                     .ifPresentOrElse(
                             existing -> {
                                 existing.setQuantity(existing.getQuantity() + (item.getQuantity() != null && item.getQuantity() > 0 ? item.getQuantity() : 1));
@@ -169,6 +176,7 @@ public class CartServiceImpl implements CartService {
                                 newCart.setUserId(userId);
                                 newCart.setProductId(item.getProductId()); // Long
                                 newCart.setVariantId(item.getVariantId());
+                                newCart.setPartnerVariantId(item.getPartnerVariantId());
                                 newCart.setProductName(item.getProductName());
                                 newCart.setImageUrl(item.getImageUrl());
                                 newCart.setUnitPrice(item.getUnitPrice());

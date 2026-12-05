@@ -75,7 +75,13 @@ public final class InvoiceAppDtos {
     public record SentMark(Long invoiceOrderId, Instant sentAt, String sentBy, int missingPhotos,
                            String invoiceStatus, boolean statusFollowsInvoice, boolean cancelPending, String cancelProblem,
                            /** Erezer Invoice is ahead and staff may bring the shop's order up to it ("Match"). */
-                           boolean canMatch) {
+                           boolean canMatch,
+                           /** A change made here waits for Erezer Invoice (it couldn't be reached). */
+                           boolean editPending,
+                           /** Why the last change (either way) didn't fully go through; null when it did. */
+                           String editProblem,
+                           /** Shipped (or further): neither side changes the order any more. */
+                           boolean editingClosed) {
     }
 
     // ── What goes to Erezer Invoice (its ShopDtos.ShopOrder) ────────────────

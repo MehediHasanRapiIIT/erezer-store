@@ -192,6 +192,7 @@ export class EcommerceStore {
     return {
       productId: String(i.productId),
       variantId: i.variantId ?? null,
+      partnerVariantId: i.partnerVariantId ?? null,
       quantity:  i.quantity,
       size:      label,
       unitPrice: i.unitPrice,
@@ -216,11 +217,11 @@ export class EcommerceStore {
   syncApiCartItem(item: ApiCartItem): void {
     const mapped = this.fromApiCartItem(item);
     this.cart.update((items) => {
-      const exists = items.some((i) => i.productId === mapped.productId && i.variantId === mapped.variantId);
-      if (exists) {
-        return items.map((i) =>
-          i.productId === mapped.productId && i.variantId === mapped.variantId ? mapped : i
-        );
+      // The same line: same product, size and (for a couple product) her size.
+      const same = (i: CartItem) => i.productId === mapped.productId && i.variantId === mapped.variantId
+        && (i.partnerVariantId ?? null) === (mapped.partnerVariantId ?? null);
+      if (items.some(same)) {
+        return items.map((i) => (same(i) ? mapped : i));
       }
       return [...items, mapped];
     });
@@ -321,6 +322,8 @@ export class EcommerceStore {
     meta?: {
       variantId?: number | null; unitPrice?: number; name?: string; image?: string | null;
       customMeasurements?: string | null; customSurcharge?: number | null;
+      /** Her size of a couple product (his is variantId). */
+      partnerVariantId?: number | null;
       /** Stock when the caller knows it; used when the catalogue list doesn't hold the product. */
       stock?: number | null;
     },
@@ -333,6 +336,7 @@ export class EcommerceStore {
       const inStock   = product?.inStock ?? meta?.stock ?? 99;
       if (inStock <= 0) return items;
       const variantId = meta?.variantId ?? null;
+      const partnerVariantId = meta?.partnerVariantId ?? null;
       const unitPrice = meta?.unitPrice ?? product!.price;
       const name      = meta?.name ?? product!.name;
       const image     = meta?.image ?? product?.image ?? null;
@@ -341,7 +345,8 @@ export class EcommerceStore {
       // Custom (made-to-order) lines are always distinct — never merge them, so
       // each set of measurements stays separate.
       if (!customMeasurements) {
-        const existing = items.find((i) => i.productId === productId && i.variantId === variantId && i.size === size && !i.customMeasurements);
+        const existing = items.find((i) => i.productId === productId && i.variantId === variantId && i.size === size && !i.customMeasurements
+          && (i.partnerVariantId ?? null) === partnerVariantId);
         if (existing) {
           return items.map((i) =>
             i === existing
@@ -350,7 +355,8 @@ export class EcommerceStore {
           );
         }
       }
-      return [...items, { productId, variantId, size, quantity: Math.min(inStock, quantity), unitPrice, name, image, customMeasurements, customSurcharge }];
+      return [...items, { productId, variantId, partnerVariantId, size, quantity: Math.min(inStock, quantity), unitPrice, name, image,
+        customMeasurements, customSurcharge }];
     });
   }
 

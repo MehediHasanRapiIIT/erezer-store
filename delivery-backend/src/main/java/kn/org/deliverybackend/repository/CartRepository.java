@@ -26,6 +26,17 @@ public interface CartRepository extends JpaRepository<Cart, UUID> {
             "AND ((:variantId IS NULL AND c.variantId IS NULL) OR c.variantId = :variantId)")
     Optional<Cart> findByUserIdAndProductIdAndVariantId(UUID userId, Long productId, Long variantId);
 
+    /** The same line: same product, size and (for a couple product) her size. */
+    @org.springframework.data.jpa.repository.Query("""
+            select c from Cart c where c.userId = :userId and c.productId = :productId
+              and ((:variantId is null and c.variantId is null) or c.variantId = :variantId)
+              and ((:partnerId is null and c.partnerVariantId is null) or c.partnerVariantId = :partnerId)""")
+    Optional<Cart> findByUserIdAndProductIdAndVariantIdAndPartnerVariantId(
+            @org.springframework.data.repository.query.Param("userId") UUID userId,
+            @org.springframework.data.repository.query.Param("productId") Long productId,
+            @org.springframework.data.repository.query.Param("variantId") Long variantId,
+            @org.springframework.data.repository.query.Param("partnerId") Long partnerId);
+
     @Query("SELECT COUNT(c) FROM Cart c WHERE c.userId = :userId")
     long countByUserId(UUID userId);
 

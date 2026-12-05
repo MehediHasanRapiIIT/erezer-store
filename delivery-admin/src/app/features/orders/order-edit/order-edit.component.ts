@@ -16,6 +16,8 @@ interface EditLine {
   id: string | null;
   productId: number | null;
   variantId: number | null;
+  /** Her size, for a couple product being added (his is variantId). */
+  partnerVariantId?: number | null;
   name: string;
   chosen: string;
   code: string;
@@ -183,15 +185,26 @@ interface EditLine {
                     <div class="flex flex-wrap items-end gap-3" data-testid="edit-add-form">
                       <p class="text-sm font-medium text-gray-800">{{ adding()!.name }}</p>
                       @if (addVariants().length > 0) {
-                        <label class="text-xs font-medium text-gray-600">Which one
-                          <select [ngModel]="addVariantId()" (ngModelChange)="addVariantId.set($event)" data-testid="edit-add-variant"
+                        <label class="text-xs font-medium text-gray-600">{{ addIsCouple() ? 'His: which one' : 'Which one' }}
+                          <select [ngModel]="addVariantId()" (ngModelChange)="addVariantId.set($event); addPartnerId.set(null)" data-testid="edit-add-variant"
                             class="mt-1 block rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-sm text-gray-700 outline-none focus:ring-2 focus:ring-blue-300">
                             <option [ngValue]="null">Choose…</option>
-                            @for (v of addVariants(); track v.id) {
+                            @for (v of addChoices(); track v.id) {
                               <option [ngValue]="v.id" [disabled]="(v.stockQuantity ?? 0) <= 0 && !cancelled()">{{ variantLabel(v) }} — {{ (v.stockQuantity ?? 0) > 0 ? v.stockQuantity + ' in stock' : 'out of stock' }}</option>
                             }
                           </select>
                         </label>
+                        @if (addIsCouple()) {
+                          <label class="text-xs font-medium text-gray-600">Her size
+                            <select [ngModel]="addPartnerId()" (ngModelChange)="addPartnerId.set($event)" [disabled]="addVariantId() === null" data-testid="edit-add-partner"
+                              class="mt-1 block rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-sm text-gray-700 outline-none focus:ring-2 focus:ring-blue-300 disabled:opacity-50">
+                              <option [ngValue]="null">Choose…</option>
+                              @for (v of herChoices(); track v.id) {
+                                <option [ngValue]="v.id" [disabled]="(v.stockQuantity ?? 0) <= 0 && !cancelled()">{{ v.size || 'One size' }} — {{ (v.stockQuantity ?? 0) > 0 ? v.stockQuantity + ' in stock' : 'out of stock' }}</option>
+                              }
+                            </select>
+                          </label>
+                        }
                       } @else if (loadingVariants()) {
                         <p class="text-xs text-gray-400">Loading sizes…</p>
                       }
@@ -199,7 +212,7 @@ interface EditLine {
                         <input type="number" min="1" max="999" [ngModel]="addQuantity()" (ngModelChange)="addQuantity.set(+$event || 1)" data-testid="edit-add-quantity"
                           class="mt-1 block w-20 rounded-lg border border-gray-200 px-2 py-1.5 text-right text-sm outline-none focus:ring-2 focus:ring-blue-300" />
                       </label>
-                      <button type="button" (click)="confirmAdd()" [disabled]="loadingVariants() || (addVariants().length > 0 && addVariantId() === null)" data-testid="edit-add-confirm"
+                      <button type="button" (click)="confirmAdd()" [disabled]="loadingVariants() || (addVariants().length > 0 && addVariantId() === null) || (addIsCouple() && addPartnerId() === null)" data-testid="edit-add-confirm"
                         class="px-3 py-1.5 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg disabled:opacity-50">Add to order</button>
                       <button type="button" (click)="adding.set(null)" class="px-3 py-1.5 text-sm font-medium text-gray-600 border border-gray-200 rounded-lg hover:bg-white">Back</button>
                     </div>
@@ -385,10 +398,40 @@ export class OrderEditComponent implements OnInit {
     }, 300);
   }
 
+  /** Her size for a couple product being added. */
+  protected readonly addPartnerId = signal<number | null>(null);
+
+  /** The variant's him/her choice ("him", "her"), or null for an ordinary product. */
+  private part(v: VariantResponse): string | null {
+    return (v.options ?? []).find((o) => o.optionId === 'couple')?.valueId ?? null;
+  }
+
+  /** The other choices (colour…) without him/her, to pair his piece with hers. */
+  private others(v: VariantResponse): string {
+    return (v.options ?? []).filter((o) => o.optionId !== 'couple').map((o) => o.optionId + '=' + o.valueId).sort().join('|');
+  }
+
+  protected addIsCouple(): boolean {
+    return this.addVariants().some((v) => this.part(v) !== null);
+  }
+
+  /** What "Which one" offers: his pieces for a couple product, every variant otherwise. */
+  protected addChoices(): VariantResponse[] {
+    return this.addIsCouple() ? this.addVariants().filter((v) => this.part(v) === 'him') : this.addVariants();
+  }
+
+  /** Her sizes in the same fit and colour as his piece chosen. */
+  protected herChoices(): VariantResponse[] {
+    const his = this.addVariants().find((v) => v.id === this.addVariantId());
+    if (!his) return [];
+    return this.addVariants().filter((v) => this.part(v) === 'her' && v.fit === his.fit && this.others(v) === this.others(his));
+  }
+
   protected pick(product: ProductResponse): void {
     this.adding.set(product);
     this.addVariants.set([]);
     this.addVariantId.set(null);
+    this.addPartnerId.set(null);
     this.addQuantity.set(1);
     this.addError.set('');
     this.loadingVariants.set(true);
@@ -407,12 +450,15 @@ export class OrderEditComponent implements OnInit {
     if (!product) return;
     const variant = this.addVariants().find((v) => v.id === this.addVariantId()) ?? null;
     const variantId = variant?.id ?? null;
-    if (this.lines().some((l) => !l.custom && l.productId === product.id && l.variantId === variantId)) {
+    const her = this.addIsCouple() ? this.addVariants().find((v) => v.id === this.addPartnerId()) ?? null : null;
+    const partnerVariantId = her?.id ?? null;
+    if (this.lines().some((l) => !l.custom && l.productId === product.id && l.variantId === variantId
+        && (l.partnerVariantId ?? null) === partnerVariantId)) {
       this.addError.set('That is already on this order. Change its quantity in the list above instead.');
       return;
     }
     const quantity = Math.max(1, Math.round(this.addQuantity()));
-    const left = variant ? (variant.stockQuantity ?? 0) : product.stockQuantity;
+    const left = variant ? Math.min(variant.stockQuantity ?? 0, her ? (her.stockQuantity ?? 0) : Infinity) : product.stockQuantity;
     if (!this.cancelled() && quantity > left) {
       this.addError.set(left > 0 ? `Only ${left} in stock.` : 'It is out of stock.');
       return;
@@ -420,7 +466,8 @@ export class OrderEditComponent implements OnInit {
     // The shop's price today, as near as the panel can tell; the server has the last word for a new line.
     const price = +(variant?.priceOverride ?? product.discountPrice ?? product.price ?? 0);
     this.lines.update((lines) => [...lines, {
-      id: null, productId: product.id, variantId, name: product.name, chosen: variant ? this.variantLabel(variant) : '',
+      id: null, productId: product.id, variantId, partnerVariantId, name: product.name,
+      chosen: variant ? (her ? [variant.fitLabel, `His ${variant.size ?? ''} · Her ${her.size ?? ''}`].filter(Boolean).join(' / ') : this.variantLabel(variant)) : '',
       code: product.productCode ?? '', imageUrl: product.imageUrl || null, quantity, unitPrice: price, startPrice: price,
       startQuantity: 0, custom: false, stockLeft: left,
     }]);
@@ -468,6 +515,7 @@ export class OrderEditComponent implements OnInit {
         id: l.id,
         productId: l.id ? null : l.productId,
         variantId: l.id ? null : l.variantId,
+        partnerVariantId: l.id ? null : (l.partnerVariantId ?? null),
         quantity: l.quantity,
         // Only a price the admin changed is sent; otherwise the line keeps its price (or gets the shop's, when new).
         unitPrice: l.unitPrice !== l.startPrice ? l.unitPrice : null,

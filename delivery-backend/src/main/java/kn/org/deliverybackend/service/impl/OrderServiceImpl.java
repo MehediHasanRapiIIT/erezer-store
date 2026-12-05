@@ -635,6 +635,15 @@ public class OrderServiceImpl implements OrderService {
                 if (vAvail < total) {
                     throw new InsufficientStockException(product.getId(), total, vAvail);
                 }
+                // A couple product: her piece is checked and counted the same way.
+                Variant her = CoupleProducts.requirePartner(product, variant, item.getPartnerVariantId(), variantRepository);
+                if (her != null) {
+                    int herAvail = her.getStockQuantity() != null ? her.getStockQuantity() : 0;
+                    int herTotal = wanted.merge("v" + her.getId(), requested, Integer::sum);
+                    if (herAvail < herTotal) {
+                        throw new InsufficientStockException(product.getId(), herTotal, herAvail);
+                    }
+                }
             } else {
                 // A product that comes in sizes can't be ordered without one: the
                 // shop would not know what to send. (A cart filled before the
@@ -667,6 +676,14 @@ public class OrderServiceImpl implements OrderService {
             if (variant != null) {
                 variant.setStockQuantity(variant.getStockQuantity() - qty);
                 variantRepository.saveAndFlush(variant);
+                Long partnerId = items.get(i).getPartnerVariantId();
+                if (partnerId != null) {
+                    // Her piece of a couple line goes too (checked above).
+                    variantRepository.findById(partnerId).ifPresent(her -> {
+                        her.setStockQuantity((her.getStockQuantity() == null ? 0 : her.getStockQuantity()) - qty);
+                        variantRepository.saveAndFlush(her);
+                    });
+                }
                 inventoryService.followSizes(variant.getProductId());
             } else {
                 Product product = lockedProducts.get(i);
@@ -707,6 +724,13 @@ public class OrderServiceImpl implements OrderService {
                 // With options of its own, those come first: "Black / Long / Drop Shoulder / M".
                 String chosen = ProductOptions.variantName(ProductOptions.parse(p.getOptionsJson()),
                         variant.getOptionKey(), variant.getFit(), variant.getSize());
+                Variant her = item.getPartnerVariantId() == null ? null
+                        : variantRepository.findById(item.getPartnerVariantId()).orElse(null);
+                if (her != null) {
+                    // A couple line: "Black / Drop Shoulder / His L · Her M" wherever the order is shown.
+                    oi.setPartnerVariantId(her.getId());
+                    chosen = CoupleProducts.name(ProductOptions.parse(p.getOptionsJson()), variant, her);
+                }
                 oi.setVariantName(chosen);
                 oi.setVariantSize(chosen);
             }

@@ -20,6 +20,9 @@ public class AddToCartRequestDTO {
     // Optional — the specific size/colour variant being added. Null = base product.
     private Long variantId;
 
+    /** Her size of a couple product (his is {@code variantId}). */
+    private Long partnerVariantId;
+
     // The following three are authoritative on the server for single add-to-cart
     // (resolved from productId/variantId) and only consulted for guest-cart merge,
     // so they are optional here.

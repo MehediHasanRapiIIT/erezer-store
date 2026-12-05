@@ -168,6 +168,8 @@ export class ProductCardComponent {
     this.cart.addFromList(selected.id).subscribe((result) => {
       this.adding.set(false);
       if (result === 'added') this.added.set(true);
+      // A couple product: his and her size are chosen on its page.
+      if (result === 'open-product') void this.router.navigate(['/product', selected.slug]);
     });
   }
 }

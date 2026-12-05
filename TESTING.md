@@ -665,6 +665,31 @@ does it at once).
 Rehearsal of the live deploy (`e2e_start_from_now.py`, 15/15) and the Match
 button in the browser (0 emails) passed on 2026-12-01.
 
+### Order changes, both ways, until shipped
+
+A sent order can be changed in either app until it is **Shipped**; then
+neither app lets anyone change it (the shop hides Edit Order and refuses; Erezer
+Invoice hides Edit and refuses with `SHOP_ORDER_SHIPPED`).
+
+- **Shop → Erezer Invoice** (`InvoiceEditSync.pushSoon`): saving **Edit Order**,
+  or the customer changing their phone/address on the website, sends the order
+  as it is now within seconds. Products are matched by **code + size +
+  colour**: unchanged ones keep their photo, stock link and product discount
+  there; new ones go with their photo. If Erezer Invoice is off, the change
+  waits and goes at the next check.
+- **Erezer Invoice → shop** (every check): staff edits there come back through
+  the shop's own Edit Order, so website stock follows. A product added there
+  comes across when its code (and size/colour) is a shop product; otherwise the
+  order page says it isn't on the order here.
+- Never echoed back; edits never email or SMS the customer.
+- A late change (shipped in Erezer Invoice a moment before) is refused there
+  and the shop's order page says so.
+
+End-to-end (`e2e_edits.py`): 34/34 on 2026-12-05. The customer's own address
+change on the website wasn't run end to end (no unsent customer order left); it
+calls the same path. Tests: `InvoiceEditSyncTest`, `InvoiceOrderBuilderTest`,
+`AdminPermissionSecurityTest`, and in Erezer Invoice `ShopOrderIntegrationTest`.
+
 End-to-end script (local, emails to Mailpit): every case above passed 38/38 on
 2026-12-01. Tests: `InvoiceStatusSyncTest`, `OrderStatusTest`, and in Erezer
 Invoice `ShopOrderIntegrationTest`.
@@ -673,6 +698,35 @@ Tests:
 - Shop: `InvoiceOrderBuilderTest`, `InvoiceAppSenderTest`, `InvoiceAppClientTest`
   (a small local server plays Erezer Invoice), and `AdminPermissionSecurityTest`
 - Erezer Invoice: `ShopOrderIntegrationTest`
+
+---
+
+## 17. Couple products (his & her)
+
+One product, one photo of both pieces, one price for the pair, usually in the
+**Couple Goals** category (made like any category).
+
+- **Admin:** tick **Couple product (his & her sizes)** in the product's options
+  (Add product, or the product's sizes screen). It adds the built-in option
+  **For: Him / Her** (id `couple`), so the sizes list shows a Him and a Her line
+  for every fit and size, each with its own stock.
+- **Website:** the product page shows **Fit** (one for both), **His size** and
+  **Her size**. Add to cart stays "Select her size" until she has one. The line
+  reads "Drop Shoulder / His L · Her M". From a product card or a flash sale,
+  "Add to cart" opens the product page instead. In the cart, a couple line has
+  "Change sizes" (its page) rather than the size buttons.
+- **Order:** one line (`order_item.variant_id` = his, `partner_variant_id` =
+  hers); both sizes' stock goes down, and comes back on cancel. Edit Order can
+  add a couple line ("His: which one" then "Her size") and change its quantity.
+  The invoice PDF, emails and order pages print the line's name. Erezer Invoice
+  gets the size "His L · Her M".
+- Refused: no her size, her piece in another fit or colour, a size sold out.
+
+End-to-end (`e2e_couple.py`): 23/23 on 2026-12-05, plus the product page, cart
+and admin screens in a browser. Tests: `CoupleProductsTest`.
+
+The Android app doesn't know couple products yet: adding one there is refused
+with "Choose her size".
 
 ---
 

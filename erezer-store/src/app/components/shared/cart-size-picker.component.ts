@@ -1,4 +1,5 @@
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { ApiVariant } from '../../core/api.models';
 import { CartActionsService } from '../../core/cart-actions.service';
 
@@ -9,6 +10,8 @@ export interface SizeLessLine {
   size: string;
   quantity: number;
   customMeasurements?: string | null;
+  /** Her size of a couple product: its sizes are changed on the product page. */
+  partnerVariantId?: number | null;
 }
 
 const SIZE_ORDER = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '2XL', 'XXXL', '3XL', '4XL', '5XL'];
@@ -23,8 +26,19 @@ const SIZE_ORDER = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '2XL', 'XXXL', '3XL
 @Component({
   selector: 'app-cart-size-picker',
   standalone: true,
+  imports: [RouterLink],
   template: `
-    @if (cart.needsSize(line()) || changing()) {
+    @if (line().partnerVariantId != null) {
+      <!-- A couple product: his and her size are changed on its page (then this line removed). -->
+      <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-medium">
+        <a [routerLink]="['/product', line().productId]" data-testid="cart-couple-change"
+          class="text-neutral-600 underline underline-offset-2 hover:text-neutral-900 dark:text-neutral-300 dark:hover:text-white">Change sizes</a>
+        @if (removable()) {
+          <button type="button" (click)="removeLine()" data-testid="cart-line-remove"
+            class="text-red-600 underline underline-offset-2 hover:text-red-700 dark:text-red-400">Remove</button>
+        }
+      </div>
+    } @else if (cart.needsSize(line()) || changing()) {
       <div class="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-2 dark:border-amber-700 dark:bg-amber-900/25" data-testid="cart-size-picker">
         <div class="flex items-center justify-between gap-2">
           <p class="text-[11px] font-semibold uppercase tracking-wide text-amber-900 dark:text-amber-200">

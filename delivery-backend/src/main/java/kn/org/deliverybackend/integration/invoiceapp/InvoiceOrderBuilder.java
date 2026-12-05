@@ -76,18 +76,9 @@ public class InvoiceOrderBuilder {
             if (Boolean.TRUE.equals(line.getDeleted())) continue;
             Product product = line.getProductId() == null ? null : productRepository.findById(line.getProductId()).orElse(null);
             Variant variant = line.getVariantId() == null ? null : variantRepository.findById(line.getVariantId()).orElse(null);
-            String name = firstOf(line.getProductName(), product == null ? null : product.getName(), "Product");
-            String chosen = trim(line.getVariantName());
-
-            items.add(new ShopItem(
-                    cut(name, 160),
-                    cut(firstOf(line.getProductCode(), product == null ? null : product.getProductCode()), 60),
-                    cut(description(chosen, line.getCustomMeasurements()), 1000),
-                    cut(colour(product, variant), 60),
-                    cut(size(variant, chosen), 30),
-                    money(line.getPriceAtOrder()),
-                    line.getQuantity() == null || line.getQuantity() < 1 ? 1 : line.getQuantity(),
-                    cut(chosen == null ? name : chosen.replace(" / ", " · "), 500)));
+            ShopItem item = itemFor(line, product, variant);
+            String name = item.productName();
+            items.add(item);
 
             Optional<StoredFile> photo = photoOf(line, product);
             if (photo.isPresent()) {
@@ -138,6 +129,84 @@ public class InvoiceOrderBuilder {
                 money(order.getDiscountAmount()),
                 items);
         return new Prepared(sent, photos, missing);
+    }
+
+    /** One order line as Erezer Invoice gets it. */
+    ShopItem itemFor(OrderItem line, Product product, Variant variant) {
+        String name = firstOf(line.getProductName(), product == null ? null : product.getName(), "Product");
+        String chosen = trim(line.getVariantName());
+        String size = size(variant, chosen);
+        if (line.getPartnerVariantId() != null && variant != null) {
+            // A couple line: "His L · Her M".
+            Variant her = variantRepository.findById(line.getPartnerVariantId()).orElse(null);
+            if (her != null) size = kn.org.deliverybackend.service.impl.CoupleProducts.sizes(variant, her);
+        }
+        return new ShopItem(
+                cut(name, 160),
+                cut(firstOf(line.getProductCode(), product == null ? null : product.getProductCode()), 60),
+                cut(description(chosen, line.getCustomMeasurements()), 1000),
+                cut(colour(product, variant), 60),
+                cut(size, 30),
+                money(line.getPriceAtOrder()),
+                line.getQuantity() == null || line.getQuantity() < 1 ? 1 : line.getQuantity(),
+                cut(chosen == null ? name : chosen.replace(" / ", " · "), 500));
+    }
+
+    /**
+     * The order's product lines by the key Erezer Invoice knows them by (code + size + colour), so a change made there
+     * finds its line here.
+     */
+    public java.util.Map<String, OrderItem> linesByKey(Order order) {
+        java.util.Map<String, OrderItem> byKey = new java.util.LinkedHashMap<>();
+        for (OrderItem line : orderItemRepository.findByOrderId(order.getId())) {
+            if (Boolean.TRUE.equals(line.getDeleted())) continue;
+            Product product = line.getProductId() == null ? null : productRepository.findById(line.getProductId()).orElse(null);
+            Variant variant = line.getVariantId() == null ? null : variantRepository.findById(line.getVariantId()).orElse(null);
+            ShopItem item = itemFor(line, product, variant);
+            byKey.putIfAbsent(key(item.productCode(), item.size(), item.color(), item.productName()), line);
+        }
+        return byKey;
+    }
+
+    /** A shop product (and its size/colour) to add, for a product with this code typed in Erezer Invoice. */
+    public record Pick(Long productId, Long variantId) {
+    }
+
+    public Optional<Pick> findProduct(String code, String size, String color) {
+        String c = trim(code);
+        if (c == null) return Optional.empty();
+        Product product = productRepository.findFirstByProductCodeIgnoreCaseAndDeletedFalse(c).orElse(null);
+        // A couple product needs his and her size, which a line typed there can't say.
+        if (product == null || kn.org.deliverybackend.service.impl.CoupleProducts.isCouple(product)) return Optional.empty();
+        List<Variant> variants = variantRepository.findByProductId(product.getId()).stream()
+                .filter(v -> !Boolean.TRUE.equals(v.getDeleted()))
+                .toList();
+        if (variants.isEmpty()) {
+            return trim(size) == null && trim(color) == null ? Optional.of(new Pick(product.getId(), null)) : Optional.empty();
+        }
+        return variants.stream()
+                .filter(v -> same(size(v, null), size) && same(colour(product, v), color))
+                .findFirst()
+                .map(v -> new Pick(product.getId(), v.getId()));
+    }
+
+    /** The same product as Erezer Invoice sees it: same code, size and colour (or, without a code, the same name). */
+    public static String key(String code, String size, String color, String name) {
+        String c = norm(code);
+        return (c.isEmpty() ? "name:" + norm(name) : c) + "|" + norm(size) + "|" + norm(color);
+    }
+
+    /** The custom size charge and tax go to Erezer Invoice as lines of their own; they aren't products here. */
+    public static boolean isChargeLine(String code, String name) {
+        return trim(code) == null && name != null && (name.startsWith("Custom size charge: ") || name.equals("Tax"));
+    }
+
+    private static boolean same(String a, String b) {
+        return norm(a).equals(norm(b));
+    }
+
+    private static String norm(String value) {
+        return value == null ? "" : value.trim().toLowerCase(java.util.Locale.ROOT);
     }
 
     // ── the pieces ───────────────────────────────────────────────────────────

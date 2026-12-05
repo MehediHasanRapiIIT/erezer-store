@@ -31,6 +31,9 @@ public class OrderItemDTO {
 
     private Long variantId;
 
+    /** Her piece of a couple product (his is {@code variantId}). */
+    private Long partnerVariantId;
+
     private String variantName;
 
     private String variantSize;

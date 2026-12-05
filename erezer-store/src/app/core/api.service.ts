@@ -237,7 +237,8 @@ export class ApiService {
 
   addToCart(
     userId: string,
-    payload: { userId: string; productId: string; variantId: number | null; quantity: number; deliveryInstructions: string | null }
+    payload: { userId: string; productId: string; variantId: number | null; partnerVariantId?: number | null; quantity: number;
+      deliveryInstructions: string | null }
   ): Observable<ApiCartItem> {
     return this.http.post<ApiResponse<ApiCartItem>>(`${BASE}/app/consumer/${userId}/cart`, payload)
       .pipe(map((r) => r.data));

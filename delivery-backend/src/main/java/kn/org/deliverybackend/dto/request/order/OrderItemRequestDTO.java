@@ -18,6 +18,9 @@ public class OrderItemRequestDTO {
 
     private Long variantId;
 
+    /** Her size of a couple product (his is {@code variantId}). */
+    private Long partnerVariantId;
+
     /**
      * Custom (made-to-order) measurements as JSON, e.g.
      * {"Chest":38,"Length":40,"comments":"…"}. When present (and the product
