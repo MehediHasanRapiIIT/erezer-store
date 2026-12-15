@@ -11,6 +11,8 @@ export interface CustomerEmailSettings {
   whatsappNumber: string;
   businessAddress: string;
   cartReminderEnabled: boolean;
+  /** "We've received your order" when an order is placed. */
+  orderPlacedEnabled: boolean;
   newsletterEnabled: boolean;
 }
 

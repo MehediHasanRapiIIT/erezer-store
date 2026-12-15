@@ -20,8 +20,8 @@ import { parseApiError } from '../../core/utils/api-error.util';
         <div>
           <h2 class="text-base font-semibold">Customer emails</h2>
           <p class="text-xs text-gray-500">
-            A customer gets an email when their order is <strong>accepted</strong>, <strong>shipped</strong>,
-            <strong>delivered</strong> or <strong>cancelled</strong>. Placing an order sends an SMS instead, and the steps in between send nothing.
+            A customer gets an email when their order is <strong>placed</strong> (with an SMS), <strong>accepted</strong>, <strong>shipped</strong>,
+            <strong>delivered</strong> or <strong>cancelled</strong>. The steps in between send nothing.
           </p>
         </div>
         @if (canEdit()) {
@@ -72,6 +72,17 @@ import { parseApiError } from '../../core/utils/api-error.util';
               class="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm" />
             <span class="mt-1 block font-normal text-gray-400">A real address and contact details make emails look like a genuine business to mail services.</span>
           </label>
+
+          <div class="rounded-lg border border-gray-200 p-4 space-y-2">
+            <h3 class="text-sm font-semibold text-gray-800">Order emails</h3>
+            <label class="flex items-start gap-3 text-sm">
+              <input type="checkbox" [(ngModel)]="m.orderPlacedEnabled" class="mt-0.5 h-4 w-4" data-testid="order-placed-email" />
+              <span>
+                “We've received your order” when a customer places an order
+                <span class="block text-xs text-gray-500">The products, total, address and payment, and that you will call to confirm. Turn it off if the mailbox's daily limit (about 100) gets close.</span>
+              </span>
+            </label>
+          </div>
 
           <div class="rounded-lg border border-amber-200 bg-amber-50/50 p-4 space-y-2">
             <h3 class="text-sm font-semibold text-gray-800">Marketing emails</h3>

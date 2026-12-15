@@ -33,7 +33,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** Only four steps email the customer: Accepted, Shipped, Delivered and Cancelled. */
+/** Placing an order, then Accepted, Shipped, Delivered and Cancelled email the customer; the steps in between don't. */
 class OrderEmailsTest {
 
     private final EmailService email = mock(EmailService.class);
@@ -64,6 +64,29 @@ class OrderEmailsTest {
     private void changeTo(OrderStatus to) {
         listener.onOrderStatusChanged(new OrderStatusChangedEvent(this, order.getId(), "c@example.com",
                 OrderStatus.PLACED, to, null, "Steadfast", "123"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void placingAnOrderSendsWeHaveReceivedIt() {
+        order.setCustomerPhone("01712-345678");
+        order.setDeliveryAddress("House 3, Banani");
+        listener.onOrderPlaced(new kn.org.deliverybackend.event.OrderPlacedEvent(this, order.getId(), "c@example.com"));
+        ArgumentCaptor<Map<String, Object>> vars = ArgumentCaptor.forClass(Map.class);
+        verify(email).send(eq("c@example.com"), eq("We've received your Erezer order EZ-583882"), eq("order-placed"), vars.capture());
+        assertEquals("Mehedi", vars.getValue().get("customerName"));
+        assertEquals("01712-345678", vars.getValue().get("phone"));
+        assertEquals("House 3, Banani", vars.getValue().get("deliveryAddress"));
+        assertEquals("https://erezer.com/track-order?number=EZ-583882", vars.getValue().get("orderUrl"));
+    }
+
+    @Test
+    void theOrderPlacedEmailCanBeTurnedOff() {
+        CustomerEmailSettings off = new CustomerEmailSettings();
+        off.setOrderPlacedEnabled(false);
+        when(settingsRepo.findById(CustomerEmailSettings.SINGLETON_ID)).thenReturn(Optional.of(off));
+        listener.onOrderPlaced(new kn.org.deliverybackend.event.OrderPlacedEvent(this, order.getId(), "c@example.com"));
+        verify(email, never()).send(anyString(), anyString(), anyString(), anyMap());
     }
 
     @Test

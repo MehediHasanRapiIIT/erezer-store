@@ -39,8 +39,9 @@ import java.util.Set;
  *       Facebook, Instagram, WhatsApp; set on the Settings page);</li>
  *   <li><b>Cancelled</b>: so the customer is never left waiting.</li>
  * </ul>
- * Placing an order sends no email (an SMS instead, see {@link OrderSmsListener}),
- * and the steps in between (Processing, Out for delivery, Returned) send none.
+ * Placing an order sends "We've received your order" (unless turned off in
+ * Settings → Customer emails), as well as the SMS (see {@link OrderSmsListener});
+ * the steps in between (Processing, Out for delivery, Returned) send none.
  * The email itself goes out in the background, so a slow mail server never
  * holds up the admin's status change.
  */
@@ -62,6 +63,29 @@ public class OrderEmailListener {
 
     @Value("${app.frontend.store-url}")
     private String storeUrl;
+
+    /** "We've received your order": the products, total, address and payment, once the order is saved. */
+    @org.springframework.transaction.event.TransactionalEventListener(
+            phase = org.springframework.transaction.event.TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onOrderPlaced(OrderPlacedEvent event) {
+        if (!customerEmails.orderPlacedEnabled()) return;
+        Order order = orderRepository.findById(event.getOrderId()).orElse(null);
+        if (order == null) return;
+        String to = !isBlank(event.getCustomerEmail()) ? event.getCustomerEmail() : order.getCustomerEmail();
+        if (isBlank(to)) return;
+        String number = order.getOrderNumber() != null ? order.getOrderNumber() : order.getId().toString().substring(0, 8);
+
+        Map<String, Object> vars = new HashMap<>();
+        vars.put("orderNumber", number);
+        vars.put("customerName", firstName(order.getCustomerName()));
+        vars.put("orderUrl", orderUrl(order));
+        vars.put("shopUrl", storeUrl);
+        vars.put("phone", blankToNull(order.getCustomerPhone()));
+        putItemsAndTotals(vars, order);
+        vars.put("deliveryAddress", blankToNull(order.getDeliveryAddress()));
+        vars.put("paymentLabel", paymentLabel(order.getPaymentMethod()));
+        emailService.send(to, "We've received your Erezer order " + number, "order-placed", vars);
+    }
 
     @EventListener
     public void onOrderStatusChanged(OrderStatusChangedEvent event) {

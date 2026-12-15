@@ -27,7 +27,7 @@ public class OrderSmsListener {
     private static final Set<OrderStatus> SMS_STATUSES = Set.of(
             OrderStatus.SHIPPED, OrderStatus.OUT_FOR_DELIVERY, OrderStatus.DELIVERED);
 
-    /** A text when the order is placed, in place of an email (the mailbox is kept for the later steps). */
+    /** A text when the order is placed (with "We've received your order" by email, see OrderEmailListener). */
     @org.springframework.transaction.event.TransactionalEventListener(phase = org.springframework.transaction.event.TransactionPhase.AFTER_COMMIT)
     public void onOrderPlaced(OrderPlacedEvent event) {
         Order order = orderRepository.findById(event.getOrderId()).orElse(null);

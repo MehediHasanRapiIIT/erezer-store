@@ -45,4 +45,8 @@ public class CustomerEmailSettings {
 
     @Column(name = "newsletter_enabled", nullable = false)
     private Boolean newsletterEnabled = Boolean.FALSE;
+
+    /** "We've received your order" when an order is placed. On unless turned off. */
+    @Column(name = "order_placed_enabled", nullable = false)
+    private Boolean orderPlacedEnabled = Boolean.TRUE;
 }

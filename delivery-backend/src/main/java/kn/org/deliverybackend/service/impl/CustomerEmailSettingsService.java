@@ -24,7 +24,14 @@ public class CustomerEmailSettingsService {
 
     /** The section as the admin page edits it. Empty text means "not shown". */
     public record Settings(boolean reviewOnWebsite, String facebookUrl, String instagramUrl, String whatsappNumber,
-                           String businessAddress, boolean cartReminderEnabled, boolean newsletterEnabled) {
+                           String businessAddress, boolean cartReminderEnabled, boolean newsletterEnabled,
+                           /** "We've received your order" email; null (an older admin page) leaves it as it is. */
+                           Boolean orderPlacedEnabled) {
+
+        public Settings(boolean reviewOnWebsite, String facebookUrl, String instagramUrl, String whatsappNumber,
+                        String businessAddress, boolean cartReminderEnabled, boolean newsletterEnabled) {
+            this(reviewOnWebsite, facebookUrl, instagramUrl, whatsappNumber, businessAddress, cartReminderEnabled, newsletterEnabled, null);
+        }
     }
 
     @Transactional(readOnly = true)
@@ -43,12 +50,19 @@ public class CustomerEmailSettingsService {
         row.setBusinessAddress(text(change.businessAddress(), 300));
         row.setCartReminderEnabled(change.cartReminderEnabled());
         row.setNewsletterEnabled(change.newsletterEnabled());
+        if (change.orderPlacedEnabled() != null) row.setOrderPlacedEnabled(change.orderPlacedEnabled());
         return toSettings(repository.save(row));
     }
 
     @Transactional(readOnly = true)
     public boolean cartReminderEnabled() {
         return Boolean.TRUE.equals(row().getCartReminderEnabled());
+    }
+
+    /** Whether a customer gets "We've received your order" when they place one. */
+    @Transactional(readOnly = true)
+    public boolean orderPlacedEnabled() {
+        return !Boolean.FALSE.equals(row().getOrderPlacedEnabled());
     }
 
     @Transactional(readOnly = true)
@@ -71,7 +85,8 @@ public class CustomerEmailSettingsService {
     private static Settings toSettings(CustomerEmailSettings r) {
         return new Settings(!Boolean.FALSE.equals(r.getReviewOnWebsite()), blank(r.getFacebookUrl()), blank(r.getInstagramUrl()),
                 blank(r.getWhatsappNumber()), blank(r.getBusinessAddress()),
-                Boolean.TRUE.equals(r.getCartReminderEnabled()), Boolean.TRUE.equals(r.getNewsletterEnabled()));
+                Boolean.TRUE.equals(r.getCartReminderEnabled()), Boolean.TRUE.equals(r.getNewsletterEnabled()),
+                !Boolean.FALSE.equals(r.getOrderPlacedEnabled()));
     }
 
     // ── checks ────────────────────────────────────────────────────────────────
