@@ -182,7 +182,9 @@ type AuthTab = 'login' | 'register' | 'forgot';
                 </p>
               } @else {
                 <p class="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
-                  Your email isn't verified yet. Check your inbox for the verification link.
+                  Your email isn't verified yet. We sent a verification link to <strong>{{ auth.email() }}</strong>.
+                  <span class="mt-1 block" data-testid="verify-spam-hint">Can't find it? Check your <strong>Spam</strong> or <strong>Promotions</strong> folder.
+                    If it's there, tap <strong>“Not spam”</strong> so our order emails reach your inbox too.</span>
                 </p>
               }
 

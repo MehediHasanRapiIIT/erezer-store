@@ -54,6 +54,8 @@ function bdMobile(control: AbstractControl): ValidationErrors | null {
           <div class="space-y-2 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300">
             <p class="font-medium">Verify your email to place an order</p>
             <p>We sent a verification link to <strong>{{ auth.email() }}</strong>. Please confirm your address before checking out.</p>
+            <p class="mt-1" data-testid="verify-spam-hint">Can't find it? Check your <strong>Spam</strong> or <strong>Promotions</strong> folder.
+              If it's there, tap <strong>“Not spam”</strong> so our order emails reach your inbox too.</p>
             <div class="flex items-center gap-3 pt-1">
               <button type="button" (click)="resendVerification()" [disabled]="resending()"
                 class="rounded-full border border-amber-400 px-3 py-1.5 text-xs font-medium hover:bg-amber-100 disabled:opacity-50 dark:hover:bg-amber-900">
