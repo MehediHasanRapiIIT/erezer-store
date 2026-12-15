@@ -18,6 +18,6 @@ public class UpdateOrderContactRequestDTO {
 
     @Size(max = 40)
 
-    @jakarta.validation.constraints.Pattern(regexp = "^[0-9+\\-\\s()]{7,20}$", message = "Enter a valid phone number")
+    @jakarta.validation.constraints.Pattern(regexp = "^[0-9+\\-\\s()]{7,20}$", message = "Enter a Bangladeshi mobile number, like 01712-345678.")
     private String phone;
 }

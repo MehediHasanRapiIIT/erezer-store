@@ -145,6 +145,8 @@ public class OrderServiceImpl implements OrderService {
         if (order.getCustomerPhone() == null && request.getPhone() != null && !request.getPhone().isBlank()) {
             order.setCustomerPhone(request.getPhone().trim());
         }
+        // Only a Bangladeshi mobile number, kept as 01XXXXXXXXX: the courier and the confirmation call need it.
+        order.setCustomerPhone(kn.org.deliverybackend.util.BdPhone.require(order.getCustomerPhone()));
         order.setPushToken(blankToNull(request.getPushToken()));
 
         Order savedOrder = orderRepository.save(order);
@@ -231,7 +233,7 @@ public class OrderServiceImpl implements OrderService {
         order.setOrderStatus(OrderStatus.PLACED.name());
         order.setCustomerEmail(request.getEmail());
         order.setCustomerName(joinName(request.getFirstName(), request.getLastName()));
-        order.setCustomerPhone(request.getPhone() == null ? null : request.getPhone().trim());
+        order.setCustomerPhone(kn.org.deliverybackend.util.BdPhone.require(request.getPhone()));
         order.setPushToken(blankToNull(request.getPushToken()));
 
         Order savedOrder = orderRepository.save(order);
@@ -506,8 +508,7 @@ public class OrderServiceImpl implements OrderService {
         }
 
         order.setDeliveryAddress(request.getDeliveryAddress().trim());
-        order.setCustomerPhone(request.getPhone() == null || request.getPhone().isBlank()
-                ? null : request.getPhone().trim());
+        order.setCustomerPhone(kn.org.deliverybackend.util.BdPhone.require(request.getPhone()));
         return toOrderDTO(orderRepository.save(order));
     }
 

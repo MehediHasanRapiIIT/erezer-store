@@ -156,11 +156,9 @@ public class OrderEditService {
             }
         }
         if (r.getCustomerPhone() != null) {
-            String phone = r.getCustomerPhone().trim();
-            if (phone.isEmpty()) throw new InvalidRequestException("The phone number cannot be empty: the courier needs it.");
-            if (phone.length() > 40 || !phone.matches("[0-9+()\\- ]{6,40}")) {
-                throw new InvalidRequestException("That does not look like a phone number.");
-            }
+            if (r.getCustomerPhone().isBlank()) throw new InvalidRequestException("The phone number cannot be empty: the courier needs it.");
+            String phone = kn.org.deliverybackend.util.BdPhone.normalize(r.getCustomerPhone());
+            if (phone == null) throw new InvalidRequestException(kn.org.deliverybackend.util.BdPhone.MESSAGE);
             if (!phone.equals(order.getCustomerPhone())) {
                 changes.add("Phone: " + shown(order.getCustomerPhone()) + " → " + phone);
                 order.setCustomerPhone(phone);

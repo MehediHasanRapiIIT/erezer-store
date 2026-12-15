@@ -1,6 +1,6 @@
 import { CurrencyPipe } from '@angular/common';
 import { Component, computed, effect, inject, OnDestroy, OnInit, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { catchError, of } from 'rxjs';
 import { EcommerceStore } from '../core/store/ecommerce.store';
@@ -21,6 +21,16 @@ type PaymentMethod = 'CASH' | 'BKASH' | 'CARD';
 import { CartActionsService } from '../core/cart-actions.service';
 import { CartSizePickerComponent } from '../components/shared/cart-size-picker.component';
 import { ToastService } from '../core/toast.service';
+/**
+ * A Bangladeshi mobile number (013–019, 11 digits), typed any common way: "01712-345678", "+8801712345678"…
+ * The server keeps it as 01XXXXXXXXX and refuses anything else, so the customer hears it here first.
+ */
+function bdMobile(control: AbstractControl): ValidationErrors | null {
+  const raw = String(control.value ?? '').replace(/[\s\-().]/g, '');
+  if (!raw) return null;   // "required" speaks for an empty box
+  return /^(?:\+?88)?01[3-9]\d{8}$/.test(raw) ? null : { bdMobile: true };
+}
+
 @Component({
   standalone: true,
   imports: [ReactiveFormsModule, CurrencyPipe, RouterLink, RevealDirective, CartSizePickerComponent],
@@ -90,11 +100,11 @@ import { ToastService } from '../core/toast.service';
             <div>
               <div class="relative">
                 <svg class="field-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 002.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 01-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 00-1.091-.852H4.5A2.25 2.25 0 002.25 4.5v2.25z"/></svg>
-                <input formControlName="phone" type="tel" placeholder="Phone number" autocomplete="tel"
+                <input formControlName="phone" type="tel" inputmode="tel" placeholder="Mobile number, e.g. 01712-345678" autocomplete="tel"
                   class="field !pl-10" [class.field-error]="invalidCtrl('phone')" />
               </div>
               @if (invalidCtrl('phone')) {
-                <p class="err">{{ checkoutForm.get('phone')?.errors?.['required'] ? 'Phone number is required.' : 'Enter a valid phone number.' }}</p>
+                <p class="err">{{ checkoutForm.get('phone')?.errors?.['required'] ? 'Mobile number is required.' : 'Enter a Bangladeshi mobile number, like 01712-345678.' }}</p>
               }
             </div>
           </div>
@@ -483,7 +493,7 @@ export class CheckoutPage implements OnInit, OnDestroy {
     firstName: ['', Validators.required],
     lastName:  ['', Validators.required],
     email:     ['', [Validators.required, Validators.email]],
-    phone:     ['', [Validators.required, Validators.pattern(/^[0-9+\-\s]{7,15}$/)]],
+    phone:     ['', [Validators.required, bdMobile]],
     address:   ['', Validators.required],
   });
 
