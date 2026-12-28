@@ -104,3 +104,7 @@ erezer-store/model-source/*.glb
 # Firebase service account keys (secret: they can send notifications as the shop)
 *firebase-adminsdk*.json
 *service-account*.json
+
+# Python cache files
+__pycache__/
+*.pyc
