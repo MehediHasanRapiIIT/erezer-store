@@ -25,9 +25,15 @@ public final class PricingSupport {
 
     public static BigDecimal effectiveUnitPrice(Product product, Variant variant) {
         if (variant != null && variant.getPriceOverride() != null) {
-            return saleOn(product, variant.getPriceOverride());
+            return withFlashSale(product, variant.getPriceOverride(), saleOn(product, variant.getPriceOverride()));
         }
         return effectiveProductPrice(product);
+    }
+
+    /** During a running flash sale that includes the product, its flash price when lower (see FlashSalePrices). */
+    private static BigDecimal withFlashSale(Product product, BigDecimal ownPrice, BigDecimal regular) {
+        BigDecimal flash = product == null ? null : FlashSalePrices.flashPrice(product.getId(), ownPrice);
+        return flash != null && (regular == null || flash.compareTo(regular) < 0) ? flash : regular;
     }
 
     /**
@@ -51,9 +57,7 @@ public final class PricingSupport {
     /** Effective unit price for a product with no variant selected. */
     public static BigDecimal effectiveProductPrice(Product product) {
         BigDecimal sale = product.getDiscountPrice();
-        if (sale != null && sale.signum() > 0) {
-            return sale;
-        }
-        return product.getPrice();
+        BigDecimal regular = sale != null && sale.signum() > 0 ? sale : product.getPrice();
+        return withFlashSale(product, product.getPrice(), regular);
     }
 }

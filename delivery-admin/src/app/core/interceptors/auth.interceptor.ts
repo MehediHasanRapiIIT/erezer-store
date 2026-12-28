@@ -14,9 +14,11 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   return from(auth.getToken()).pipe(
     switchMap((token) => {
-      const authReq = token
-        ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } })
-        : req;
+      // The panel sees products as stored: a running flash sale's price is for customers only,
+      // so saving a product during a sale never keeps the sale's price.
+      const headers: Record<string, string> = req.url.startsWith(environment.apiBaseUrl) ? { 'X-Erezer-Panel': 'admin' } : {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      const authReq = Object.keys(headers).length ? req.clone({ setHeaders: headers }) : req;
       return next(authReq);
     }),
     catchError((error: unknown) => {

@@ -7,6 +7,7 @@ import kn.org.deliverybackend.enumeration.DiscountType;
 import kn.org.deliverybackend.exception.InvalidStockOperationException;
 import kn.org.deliverybackend.exception.ResourceNotFoundException;
 import kn.org.deliverybackend.repository.FlashSaleRepository;
+import kn.org.deliverybackend.service.CouponService;
 import kn.org.deliverybackend.service.FlashSaleService;
 import kn.org.deliverybackend.service.ProductService;
 import kn.org.deliverybackend.util.SearchText;
@@ -30,7 +31,9 @@ public class FlashSaleServiceImpl implements FlashSaleService {
     private static final BigDecimal HUNDRED = new BigDecimal("100");
 
     private final FlashSaleRepository flashSaleRepository;
+    private final FlashSaleCatalog flashSaleCatalog;
     private final ProductService productService;
+    private final CouponService couponService;
 
     // ── Admin CRUD ─────────────────────────────────────────────────────────────
 
@@ -62,12 +65,14 @@ public class FlashSaleServiceImpl implements FlashSaleService {
                 .startsAt(request.getStartsAt())
                 .endsAt(request.getEndsAt())
                 .couponCode(normaliseCoupon(request.getCouponCode()))
-                .minSpend(request.getMinSpend())
+                .minSpend(couponMinimum(request.getCouponCode()))
                 .isActive(request.getIsActive() == null || request.getIsActive())
                 .featured(Boolean.TRUE.equals(request.getFeatured()))
                 .productIds(cleanIds(request.getProductIds()))
                 .build();
-        return toDTO(flashSaleRepository.save(f));
+        FlashSale saved = flashSaleRepository.save(f);
+        flashSaleCatalog.refreshAfterCommit();
+        return toDTO(saved);
     }
 
     @Override
@@ -84,7 +89,7 @@ public class FlashSaleServiceImpl implements FlashSaleService {
         f.setStartsAt(request.getStartsAt());
         f.setEndsAt(request.getEndsAt());
         f.setCouponCode(normaliseCoupon(request.getCouponCode()));
-        f.setMinSpend(request.getMinSpend());
+        f.setMinSpend(couponMinimum(request.getCouponCode()));
         if (request.getIsActive() != null) {
             f.setIsActive(request.getIsActive());
         }
@@ -92,7 +97,9 @@ public class FlashSaleServiceImpl implements FlashSaleService {
         // Replace the participating set in place so the @OrderColumn list re-indexes.
         f.getProductIds().clear();
         f.getProductIds().addAll(cleanIds(request.getProductIds()));
-        return toDTO(flashSaleRepository.save(f));
+        FlashSale saved = flashSaleRepository.save(f);
+        flashSaleCatalog.refreshAfterCommit();
+        return toDTO(saved);
     }
 
     @Override
@@ -102,6 +109,7 @@ public class FlashSaleServiceImpl implements FlashSaleService {
                 .orElseThrow(() -> new ResourceNotFoundException("Flash sale not found: " + id));
         f.setDeleted(true);
         flashSaleRepository.save(f);
+        flashSaleCatalog.refreshAfterCommit();
     }
 
     // ── Public storefront ────────────────────────────────────────────────────────
@@ -116,7 +124,7 @@ public class FlashSaleServiceImpl implements FlashSaleService {
                 .sorted(Comparator
                         .comparing((FlashSale f) -> !Boolean.TRUE.equals(f.getFeatured()))
                         .thenComparing(FlashSale::getEndsAt))
-                .map(this::toDTO)
+                .map(this::toPublicDTO)
                 .toList();
     }
 
@@ -129,7 +137,7 @@ public class FlashSaleServiceImpl implements FlashSaleService {
                 .filter(f -> Boolean.TRUE.equals(f.getFeatured()))
                 .min(Comparator.comparing(FlashSale::getEndsAt))
                 .or(() -> active.stream().min(Comparator.comparing(FlashSale::getEndsAt)))
-                .map(this::toDTO)
+                .map(this::toPublicDTO)
                 .orElse(null);
     }
 
@@ -143,7 +151,7 @@ public class FlashSaleServiceImpl implements FlashSaleService {
                 // Not viewable before it starts (matches the non-clickable list card);
                 // ended sales still resolve so the page can show its "ended" state.
                 .filter(f -> f.getStartsAt() == null || !now.isBefore(f.getStartsAt()))
-                .map(this::toDTO)
+                .map(this::toPublicDTO)
                 .orElse(null);
     }
 
@@ -198,6 +206,12 @@ public class FlashSaleServiceImpl implements FlashSaleService {
         if (request.getProductIds() == null || cleanIds(request.getProductIds()).isEmpty()) {
             throw new InvalidStockOperationException("Select at least one product for the sale.");
         }
+        // The banner tells customers to use this code: it must be a real coupon.
+        String code = normaliseCoupon(request.getCouponCode());
+        if (code != null && couponService.findByCode(code).isEmpty()) {
+            throw new InvalidStockOperationException("There is no coupon \"" + code
+                    + "\". Create it on the Coupons page first, or leave the code empty.");
+        }
     }
 
     /** De-dupe while preserving order; drop nulls. */
@@ -208,6 +222,28 @@ public class FlashSaleServiceImpl implements FlashSaleService {
             if (id != null && !out.contains(id)) out.add(id);
         }
         return out;
+    }
+
+    /** The coupon's own minimum spend, so the banner says what the checkout will ask. */
+    private BigDecimal couponMinimum(String code) {
+        String c = normaliseCoupon(code);
+        if (c == null) return null;
+        return couponService.findByCode(c).map(kn.org.deliverybackend.entity.Coupon::getMinOrderAmount)
+                .filter(m -> m.signum() > 0).orElse(null);
+    }
+
+    /**
+     * What customers see: the code only while it can be used (switched on, in its
+     * dates, uses left), with the coupon's own minimum spend as it is today.
+     */
+    private FlashSaleResponseDTO toPublicDTO(FlashSale f) {
+        FlashSaleResponseDTO dto = toDTO(f);
+        if (dto.getCouponCode() == null) return dto;
+        var coupon = couponService.advertisable(dto.getCouponCode());
+        dto.setCouponCode(coupon.map(kn.org.deliverybackend.entity.Coupon::getCode).orElse(null));
+        dto.setMinSpend(coupon.map(kn.org.deliverybackend.entity.Coupon::getMinOrderAmount)
+                .filter(m -> m.signum() > 0).orElse(null));
+        return dto;
     }
 
     private String normaliseCoupon(String raw) {

@@ -23,4 +23,6 @@ public class CartItemDTO {
     private BigDecimal unitPrice;
     private BigDecimal lineTotal;   // computed: unitPrice × quantity
     private StockStatus stockStatus;
+    /** How many of this line can be in the cart (its size's stock; for a couple line, the smaller of his and hers). */
+    private Integer availableStock;
 }

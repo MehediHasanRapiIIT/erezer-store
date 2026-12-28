@@ -31,6 +31,8 @@ public class CartServiceImpl implements CartService {
     private final ProductRepository productRepository;
     private final VariantRepository variantRepository;
     private final CartMapper cartMapper;
+    private final kn.org.deliverybackend.service.InventoryService inventoryService;
+    private final DiscountEngine discountEngine;
 
     @Override
     @Transactional
@@ -62,6 +64,11 @@ public class CartServiceImpl implements CartService {
         String displayName = her == null ? resolveDisplayName(product, variant)
                 : product.getName() + " — " + CoupleProducts.name(ProductOptions.parse(product.getOptionsJson()), variant, her);
         int addQty = request.getQuantity() != null && request.getQuantity() > 0 ? request.getQuantity() : 1;
+
+        // Never more in the cart than there is to sell.
+        int already = cartRepository.findByUserIdAndProductIdAndVariantIdAndPartnerVariantId(userId, product.getId(), variantId, partnerId)
+                .map(Cart::getQuantity).orElse(0);
+        requireStock(available(product.getId(), variantId, partnerId), already, addQty);
 
         // Same product+variant increments the existing line; otherwise a new line.
         Cart cart = cartRepository.findByUserIdAndProductIdAndVariantIdAndPartnerVariantId(userId, product.getId(), variantId, partnerId)
@@ -123,6 +130,7 @@ public class CartServiceImpl implements CartService {
     public CartItemDTO incrementQuantity(UUID userId, UUID cartItemId) {
         Cart cart = cartRepository.findByIdAndUserId(cartItemId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Cart item not found: " + cartItemId));
+        requireStock(available(cart.getProductId(), cart.getVariantId(), cart.getPartnerVariantId()), cart.getQuantity(), 1);
         cart.setQuantity(cart.getQuantity() + 1); // FR-07-03
         return toItemDTO(cartRepository.save(cart));
     }
@@ -168,7 +176,9 @@ public class CartServiceImpl implements CartService {
                             item.getVariantId(), item.getPartnerVariantId())
                     .ifPresentOrElse(
                             existing -> {
-                                existing.setQuantity(existing.getQuantity() + (item.getQuantity() != null && item.getQuantity() > 0 ? item.getQuantity() : 1));
+                                int want = existing.getQuantity() + (item.getQuantity() != null && item.getQuantity() > 0 ? item.getQuantity() : 1);
+                                int left = available(existing.getProductId(), existing.getVariantId(), existing.getPartnerVariantId());
+                                existing.setQuantity(Math.max(1, Math.min(want, left)));
                                 cartRepository.save(existing);
                             },
                             () -> {
@@ -180,7 +190,9 @@ public class CartServiceImpl implements CartService {
                                 newCart.setProductName(item.getProductName());
                                 newCart.setImageUrl(item.getImageUrl());
                                 newCart.setUnitPrice(item.getUnitPrice());
-                                newCart.setQuantity(item.getQuantity() != null && item.getQuantity() > 0 ? item.getQuantity() : 1);
+                                int want = item.getQuantity() != null && item.getQuantity() > 0 ? item.getQuantity() : 1;
+                                newCart.setQuantity(Math.max(1, Math.min(want,
+                                        available(item.getProductId(), item.getVariantId(), item.getPartnerVariantId()))));
                                 newCart.setStockStatus(StockStatus.IN_STOCK);
                                 cartRepository.save(newCart);
                             }
@@ -197,8 +209,59 @@ public class CartServiceImpl implements CartService {
         cartRepository.deleteByUserId(userId);
     }
 
+    /**
+     * A cart line as the customer sees it: today's price (a sale that began or ended since it was added shows), and
+     * how many there are to sell, so the cart never offers more.
+     */
     private CartItemDTO toItemDTO(Cart cart) {
-        return cartMapper.toCartItemDTO(cart);
+        CartItemDTO dto = cartMapper.toCartItemDTO(cart);
+        Product product = cart.getProductId() == null ? null : productRepository.findById(cart.getProductId()).orElse(null);
+        if (product != null) {
+            Variant variant = cart.getVariantId() == null ? null : variantRepository.findById(cart.getVariantId()).orElse(null);
+            BigDecimal now = PricingSupport.effectiveUnitPrice(product, variant);
+            // Today's price after automatic discounts, as the product page and a guest's
+            // cart show it: the cart's total is then what a coupon and free delivery are judged on.
+            if (now != null) now = now.subtract(discountEngine.discountForLine(product, now));
+            if (now != null) {
+                dto.setUnitPrice(now);
+                dto.setLineTotal(now.multiply(BigDecimal.valueOf(cart.getQuantity() == null ? 0 : cart.getQuantity())));
+            }
+        }
+        dto.setAvailableStock(available(cart.getProductId(), cart.getVariantId(), cart.getPartnerVariantId()));
+        return dto;
+    }
+
+    /** How many can be sold: the size's stock (for a couple line, the smaller of his and hers), else the product's. */
+    private int available(Long productId, Long variantId, Long partnerVariantId) {
+        if (variantId != null) {
+            int his = variantRepository.findById(variantId).filter(v -> !Boolean.TRUE.equals(v.getDeleted()))
+                    .map(v -> v.getStockQuantity() == null ? 0 : v.getStockQuantity()).orElse(0);
+            if (partnerVariantId == null) return Math.max(0, his);
+            int her = variantRepository.findById(partnerVariantId).filter(v -> !Boolean.TRUE.equals(v.getDeleted()))
+                    .map(v -> v.getStockQuantity() == null ? 0 : v.getStockQuantity()).orElse(0);
+            return Math.max(0, Math.min(his, her));
+        }
+        if (productId == null) return 0;
+        try {
+            return Math.max(0, inventoryService.getAvailableStock(productId));
+        } catch (RuntimeException e) {
+            return 0;
+        }
+    }
+
+    /** Refuses to put more in the cart than there is, saying how many are left and how many are already in it. */
+    private static void requireStock(int available, int alreadyInCart, int adding) {
+        if (alreadyInCart + adding <= available) return;
+        if (available <= 0) {
+            throw new kn.org.deliverybackend.exception.InvalidRequestException("Sorry, this is sold out.");
+        }
+        if (alreadyInCart >= available) {
+            throw new kn.org.deliverybackend.exception.InvalidRequestException(available == 1
+                    ? "Only 1 left, and it's already in your cart."
+                    : "Only " + available + " left, and all of them are already in your cart.");
+        }
+        throw new kn.org.deliverybackend.exception.InvalidRequestException(
+                "Only " + available + " left: you can add " + (available - alreadyInCart) + " more.");
     }
 
     // Build cart response with item list, subtotal and grand total

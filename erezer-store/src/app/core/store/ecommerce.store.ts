@@ -193,6 +193,7 @@ export class EcommerceStore {
       productId: String(i.productId),
       variantId: i.variantId ?? null,
       partnerVariantId: i.partnerVariantId ?? null,
+      stock:     i.availableStock ?? null,
       quantity:  i.quantity,
       size:      label,
       unitPrice: i.unitPrice,
@@ -327,13 +328,15 @@ export class EcommerceStore {
       /** Stock when the caller knows it; used when the catalogue list doesn't hold the product. */
       stock?: number | null;
     },
-  ): void {
+  ): boolean {
+    let added = false;
     this.cart.update((items) => {
       const product = this.products().find((p) => p.id === productId);
       // A product outside the loaded catalogue list can still be added when the
       // caller brings its price and name (the product page, cart suggestions).
       if (!product && (meta?.unitPrice == null || !meta?.name)) return items;
-      const inStock   = product?.inStock ?? meta?.stock ?? 99;
+      // The chosen size's own stock when the caller knows it; the product's otherwise.
+      const inStock   = meta?.stock ?? product?.inStock ?? 99;
       if (inStock <= 0) return items;
       const variantId = meta?.variantId ?? null;
       const partnerVariantId = meta?.partnerVariantId ?? null;
@@ -348,22 +351,29 @@ export class EcommerceStore {
         const existing = items.find((i) => i.productId === productId && i.variantId === variantId && i.size === size && !i.customMeasurements
           && (i.partnerVariantId ?? null) === partnerVariantId);
         if (existing) {
+          // Never more than there is: the last one already in the cart can't be added again.
+          if (existing.quantity >= inStock) return items;
+          added = true;
           return items.map((i) =>
             i === existing
-              ? { ...i, quantity: Math.min(inStock, i.quantity + quantity) }
+              ? { ...i, quantity: Math.min(inStock, i.quantity + quantity), stock: meta?.stock ?? i.stock ?? null }
               : i
           );
         }
       }
+      added = true;
       return [...items, { productId, variantId, partnerVariantId, size, quantity: Math.min(inStock, quantity), unitPrice, name, image,
-        customMeasurements, customSurcharge }];
+        customMeasurements, customSurcharge, stock: meta?.stock ?? null }];
     });
+    return added;
   }
 
   updateCartQuantity(productId: string, size: string, quantity: number): void {
     if (quantity <= 0) { this.removeFromCart(productId, size); return; }
+    // Never above the line's stock, when it is known.
     this.cart.update((items) =>
-      items.map((i) => (i.productId === productId && i.size === size ? { ...i, quantity } : i))
+      items.map((i) => (i.productId === productId && i.size === size
+        ? { ...i, quantity: i.stock != null ? Math.min(quantity, Math.max(i.stock, 1)) : quantity } : i))
     );
   }
 

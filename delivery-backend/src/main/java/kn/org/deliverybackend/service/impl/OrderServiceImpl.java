@@ -25,6 +25,7 @@ import kn.org.deliverybackend.event.OrderStatusChangedEvent;
 import kn.org.deliverybackend.event.StockUpdateEvent;
 import kn.org.deliverybackend.exception.EmailNotVerifiedException;
 import kn.org.deliverybackend.exception.InsufficientStockException;
+import kn.org.deliverybackend.exception.InvalidRequestException;
 import kn.org.deliverybackend.exception.InvalidStockOperationException;
 import kn.org.deliverybackend.exception.ResourceNotFoundException;
 import kn.org.deliverybackend.repository.CartRepository;
@@ -214,7 +215,9 @@ public class OrderServiceImpl implements OrderService {
                 request.getDeliveryAddress(),
                 null,
                 bundleDiscount,
-                basketShipping);
+                basketShipping,
+                request.getPhone(),
+                request.getEmail());
 
         Order order = new Order();
         order.setOrderNumber(orderNumbers.next());
@@ -267,6 +270,14 @@ public class OrderServiceImpl implements OrderService {
      * coupon + zone + shipping arithmetic so {@code placeOrder} and
      * {@code placeGuestOrder} can't drift apart.
      */
+    /** "Name — L" (his size) or "Name — Her M", for a stock message the customer can act on. */
+    private static String stockLabel(Product product, Variant his, Variant her) {
+        Variant v = her != null ? her : his;
+        String size = v == null ? null : v.getSize();
+        if (size == null || size.isBlank()) return product.getName();
+        return product.getName() + " — " + (her != null ? "Her " : "") + size;
+    }
+
     private PricedOrder price(BigDecimal subtotal,
                               BigDecimal autoDiscount,
                               BigDecimal customSurcharge,
@@ -276,6 +287,22 @@ public class OrderServiceImpl implements OrderService {
                               UUID userId,
                               BigDecimal bundleDiscount,
                               BasketShipping basketShipping) {
+        return price(subtotal, autoDiscount, customSurcharge, couponCode, shippingZoneId, deliveryAddress,
+                userId, bundleDiscount, basketShipping, null, null);
+    }
+
+    /** {@code guestPhone}/{@code guestEmail}: a guest order's contact, by which its coupon uses are counted. */
+    private PricedOrder price(BigDecimal subtotal,
+                              BigDecimal autoDiscount,
+                              BigDecimal customSurcharge,
+                              String couponCode,
+                              Long shippingZoneId,
+                              String deliveryAddress,
+                              UUID userId,
+                              BigDecimal bundleDiscount,
+                              BasketShipping basketShipping,
+                              String guestPhone,
+                              String guestEmail) {
         PricedOrder out = new PricedOrder();
         out.subtotal = subtotal != null ? subtotal : BigDecimal.ZERO;
         BigDecimal auto = autoDiscount != null ? autoDiscount : BigDecimal.ZERO;
@@ -312,7 +339,9 @@ public class OrderServiceImpl implements OrderService {
         boolean couponFreeShipping = false;
         if (couponCode != null && !couponCode.isBlank()) {
             try {
-                Coupon coupon = couponService.getUsableForOrder(couponCode, couponBase, userId);
+                Coupon coupon = userId == null && (guestPhone != null || guestEmail != null)
+                        ? couponService.getUsableForGuestOrder(couponCode, couponBase, guestPhone, guestEmail)
+                        : couponService.getUsableForOrder(couponCode, couponBase, userId);
                 CouponDiscountType type = CouponDiscountType.parse(coupon.getDiscountType())
                         .orElseThrow(() -> new InvalidStockOperationException(
                                 "Stored coupon has bad type: " + coupon.getDiscountType()));
@@ -322,9 +351,13 @@ public class OrderServiceImpl implements OrderService {
                 out.couponId = coupon.getId();
                 out.couponCode = coupon.getCode();
             } catch (ResourceNotFoundException | InvalidStockOperationException ex) {
-                // Soft-fail: invalid coupon doesn't block the order, it just
-                // doesn't apply. The storefront should pre-validate.
+                // The checkout showed this coupon's discount. Placing the order at full
+                // price without a word would charge more than the customer agreed to
+                // (a code used up or expired between the quote and "Place order"), so
+                // the order stops and says why; the customer removes it and goes on.
                 log.warn("Coupon '{}' could not be applied: {}", couponCode, ex.getMessage());
+                throw new InvalidRequestException("Your coupon " + couponCode.trim().toUpperCase()
+                        + " can't be used: " + ex.getMessage() + " Please remove it and place the order again.");
             }
         }
 
@@ -360,8 +393,7 @@ public class OrderServiceImpl implements OrderService {
                     ? variantRepository.findById(item.getVariantId()).orElse(null)
                     : null;
             BigDecimal unitPrice = PricingSupport.effectiveUnitPrice(product, variant);
-            BigDecimal lineSubtotal = unitPrice.multiply(BigDecimal.valueOf(item.getQuantity()));
-            total = total.add(discountEngine.discountForLine(product, lineSubtotal));
+            total = total.add(discountEngine.discountForLine(product, unitPrice, item.getQuantity()));
         }
         return total;
     }
@@ -634,7 +666,7 @@ public class OrderServiceImpl implements OrderService {
                 int vAvail = variant.getStockQuantity() != null ? variant.getStockQuantity() : 0;
                 int total = wanted.merge("v" + variant.getId(), requested, Integer::sum);
                 if (vAvail < total) {
-                    throw new InsufficientStockException(product.getId(), total, vAvail);
+                    throw new InsufficientStockException(product.getId(), stockLabel(product, variant, null), total, vAvail);
                 }
                 // A couple product: her piece is checked and counted the same way.
                 Variant her = CoupleProducts.requirePartner(product, variant, item.getPartnerVariantId(), variantRepository);
@@ -642,7 +674,7 @@ public class OrderServiceImpl implements OrderService {
                     int herAvail = her.getStockQuantity() != null ? her.getStockQuantity() : 0;
                     int herTotal = wanted.merge("v" + her.getId(), requested, Integer::sum);
                     if (herAvail < herTotal) {
-                        throw new InsufficientStockException(product.getId(), herTotal, herAvail);
+                        throw new InsufficientStockException(product.getId(), stockLabel(product, null, her), herTotal, herAvail);
                     }
                 }
             } else {
@@ -656,7 +688,7 @@ public class OrderServiceImpl implements OrderService {
                 int available = inventoryService.getAvailableStock(item.getProductId());
                 int total = wanted.merge("p" + product.getId(), requested, Integer::sum);
                 if (available < total) {
-                    throw new InsufficientStockException(product.getId(), total, available);
+                    throw new InsufficientStockException(product.getId(), product.getName(), total, available);
                 }
             }
 

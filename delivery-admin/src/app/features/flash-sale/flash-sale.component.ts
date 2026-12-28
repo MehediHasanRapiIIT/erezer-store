@@ -222,11 +222,10 @@ const EMPTY_FORM: FlashSaleForm = {
                     <input [(ngModel)]="form.couponCode" placeholder="FRIDAY"
                       class="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm uppercase" />
                   </label>
-                  <label class="text-xs font-medium text-gray-600">
-                    Min spend (৳) <span class="font-normal text-gray-400">(optional)</span>
-                    <input type="number" step="1" min="0" [(ngModel)]="form.minSpend"
-                      class="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm" />
-                  </label>
+                  <p class="self-end pb-2 text-xs text-gray-500">
+                    The code must be a coupon on the Coupons page. Customers see it only while it can be
+                    used, with that coupon's own minimum spend.
+                  </p>
                 </div>
 
                 <!-- Product picker -->

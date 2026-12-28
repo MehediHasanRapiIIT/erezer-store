@@ -191,7 +191,39 @@ public class CouponServiceImpl implements CouponService {
 
     // ── helpers ────────────────────────────────────────────────────────────────
 
-    /** Returns null if the coupon is currently usable; a human reason otherwise. */
+    @Override
+    public Coupon getUsableForGuestOrder(String code, BigDecimal couponBase, String phone, String email) {
+        Coupon c = getUsableForOrder(code, couponBase, null);
+        if (c.getPerUserLimit() != null && c.getPerUserLimit() > 0) {
+            String digits = phone == null ? "" : phone.replaceAll("[^0-9]", "");
+            String tail = digits.length() >= 10 ? digits.substring(digits.length() - 10) : "";
+            String mail = email == null ? "" : email.trim().toLowerCase();
+            if (!tail.isEmpty() || !mail.isEmpty()) {
+                long used = redemptionRepository.countOrdersByContact(c.getId(), tail, mail);
+                if (used >= c.getPerUserLimit()) {
+                    throw new InvalidStockOperationException(
+                            "This mobile number or email has already used this coupon the maximum number of times.");
+                }
+            }
+        }
+        return c;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public java.util.Optional<Coupon> findByCode(String code) {
+        if (code == null || code.isBlank()) return java.util.Optional.empty();
+        return couponRepository.findByCodeIgnoreCase(code.trim());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public java.util.Optional<Coupon> advertisable(String code) {
+        if (!codesEnabled()) return java.util.Optional.empty();
+        // Any spend and no customer: only the rules that hold for everyone.
+        return findByCode(code).filter(c -> checkPolicy(c, BigDecimal.valueOf(Long.MAX_VALUE), null) == null);
+    }
+
     /** The promo code master switch; a missing settings row or null value means on. */
     private boolean codesEnabled() {
         return storeSettingsRepository.findById(StoreSettings.SINGLETON_ID)
@@ -199,6 +231,7 @@ public class CouponServiceImpl implements CouponService {
                 .orElse(true);
     }
 
+    /** Returns null if the coupon is currently usable; a human reason otherwise. */
     private String checkPolicy(Coupon c, BigDecimal subtotal, UUID userId) {
         if (Boolean.FALSE.equals(c.getIsActive())) {
             return "Coupon is no longer active.";

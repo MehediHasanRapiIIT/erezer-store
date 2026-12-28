@@ -11,7 +11,6 @@ import {
   ApiShowcaseSettings,
   ApiFlashSale,
   ApiResponse,
-  ApiCartValidation,
   ApiCategory,
   ApiHomeData,
   ApiOrder,
@@ -265,10 +264,6 @@ export class ApiService {
       `${BASE}/app/consumer/${userId}/cart/${cartItemId}/delivery-instructions`,
       { deliveryInstructions }
     ).pipe(map((r) => r.data));
-  }
-
-  validateCartStock(userId: string): Observable<ApiCartValidation> {
-    return this.http.post<ApiCartValidation>(`${BASE}/app/consumer/${userId}/cart/validate-stock`, null);
   }
 
   // ─── Addresses ─────────────────────────────────────────────────────────────

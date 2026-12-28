@@ -71,13 +71,17 @@ import { ToastService } from '../../core/toast.service';
                           [attr.aria-label]="('cart_panel.decrease' | t) + ' ' + line.product.name">−</button>
                         <span class="w-6 text-center tabular-nums" aria-live="polite">{{ line.quantity }}</span>
                         <button type="button" (click)="cart.increase(line.productId, line.variantId, line.size, line.quantity)"
-                          [disabled]="!!line.customMeasurements"
+                          [disabled]="!!line.customMeasurements || cart.atStock(line)"
+                          [attr.title]="cart.atStock(line) ? 'Only ' + line.stock + ' left' : null"
                           class="h-7 w-7 rounded-full text-base leading-none hover:bg-neutral-100 disabled:opacity-40 dark:hover:bg-neutral-800"
                           [attr.aria-label]="('cart_panel.increase' | t) + ' ' + line.product.name">+</button>
                       </div>
                       <span class="text-neutral-500 dark:text-neutral-400">× {{ line.unitPrice | currency:'BDT':'৳' }}</span>
                       <span class="font-semibold tabular-nums">= {{ line.subtotal | currency:'BDT':'৳' }}</span>
                     </div>
+                    @if (cart.atStock(line)) {
+                      <p class="mt-1 text-[11px] font-medium text-amber-600 dark:text-amber-400" data-testid="cart-at-stock">Only {{ line.stock }} left: all of them are in your cart.</p>
+                    }
                   </div>
                   <button type="button" (click)="cart.remove(line.productId, line.variantId, line.size)"
                     class="self-start rounded-full p-1.5 text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-900 dark:hover:bg-neutral-800 dark:hover:text-white"

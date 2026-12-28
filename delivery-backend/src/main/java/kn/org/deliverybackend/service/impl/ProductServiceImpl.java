@@ -417,6 +417,7 @@ public class ProductServiceImpl implements ProductService {
         if (Boolean.FALSE.equals(product.getPayBkash() != null ? product.getPayBkash() : dto.getCategoryPayBkash())) blocked.add("BKASH");
         if (Boolean.FALSE.equals(product.getPayCard() != null ? product.getPayCard() : dto.getCategoryPayCard())) blocked.add("CARD");
         dto.setBlockedPaymentMethods(blocked);
+        FlashSalePrices.showTo(dto);   // customers see a running flash sale's price
         return dto;
     }
 

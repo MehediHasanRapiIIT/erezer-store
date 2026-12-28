@@ -1270,7 +1270,12 @@ export class ProductDetailPage implements OnInit {
    */
   protected readonly stockCount = computed<number | null>(() => {
     const variant = this.selectedVariant();
-    if (variant) return variant.stockQuantity ?? null;
+    if (variant) {
+      // A couple product: as many as the fewer of his size and her size.
+      const her = this.isCouple() ? this.herVariant() : null;
+      const counts = [variant.stockQuantity, her?.stockQuantity].filter((q): q is number => q != null);
+      return counts.length ? Math.min(...counts) : null;
+    }
     const counted = this.variants().map((v) => v.stockQuantity).filter((q): q is number => q != null);
     if (counted.length > 0) return counted.reduce((sum, q) => sum + Math.max(0, q), 0);
     return this.stockStatus()?.stockQuantity ?? null;
@@ -1688,7 +1693,7 @@ export class ProductDetailPage implements OnInit {
 
   protected increaseQty(): void {
     const variant = this.selectedVariant();
-    const variantMax = variant?.stockQuantity ?? Infinity;
+    const variantMax = variant ? (this.stockCount() ?? Infinity) : Infinity;
     const productMax = this.stockStatus()?.stockQuantity ?? 99;
     const max = Math.min(variantMax, productMax);
     this.quantity.update((v) => Math.min(max, v + 1));
@@ -1750,15 +1755,26 @@ export class ProductDetailPage implements OnInit {
 
     if (!userId) {
       const unitPrice = this.effectivePrice(p);
-      this.store.addToCart(String(p.id), variantLabel, this.quantity(), {
+      // How many there are of this choice: the size's stock (a couple: the fewer of his and hers).
+      const sizeStocks = [variant?.stockQuantity, her?.stockQuantity].filter((n): n is number => n != null);
+      const stock = sizeStocks.length ? Math.min(...sizeStocks) : (this.stockStatus()?.stockQuantity ?? p.stockQuantity ?? null);
+      const added = this.store.addToCart(String(p.id), variantLabel, this.quantity(), {
         variantId,
         partnerVariantId,
         unitPrice,
         name: variant ? `${p.name} — ${variantLabel}` : p.name,
         // The picture of the colour chosen, when it has one.
         image: (variant?.optionLabel ? this.images()[0]?.url : null) ?? p.imageUrl,
+        stock,
       });
-      this.showCartMessage('Added to cart');
+      if (added) {
+        this.showCartMessage('Added to cart');
+      } else {
+        // The last ones are already in the cart: say so rather than "Added".
+        this.showCartMessage(!stock || stock <= 0 ? 'Sorry, this is sold out.'
+          : stock === 1 ? "Only 1 left, and it's already in your cart."
+          : `Only ${stock} left, and all of them are already in your cart.`, true);
+      }
       return;
     }
     this.api.addToCart(userId, {

@@ -109,8 +109,9 @@ import { RevealDirective } from '../core/reveal.directive';
                       class="flex h-9 w-9 items-center justify-center rounded-l-full text-lg transition hover:bg-neutral-100 dark:hover:bg-neutral-800">−</button>
                     <span class="min-w-9 text-center text-sm font-medium tabular-nums">{{ item.quantity }}</span>
                     <button (click)="increaseQty(item.product.id, item.variantId, item.size, item.quantity)"
-                      aria-label="Increase quantity"
-                      class="flex h-9 w-9 items-center justify-center rounded-r-full text-lg transition hover:bg-neutral-100 dark:hover:bg-neutral-800">+</button>
+                      aria-label="Increase quantity" [disabled]="cartActions.atStock(item)"
+                      [attr.title]="cartActions.atStock(item) ? 'Only ' + item.stock + ' left' : null"
+                      class="flex h-9 w-9 items-center justify-center rounded-r-full text-lg transition hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-neutral-800">+</button>
                   </div>
                   <button (click)="removeItem(item.product.id, item.variantId, item.size)"
                     class="inline-flex items-center gap-1.5 text-sm text-neutral-500 transition hover:text-red-600 dark:text-neutral-400">
@@ -222,7 +223,17 @@ export class CartPage implements OnInit {
   protected readonly auth = inject(AuthService);
 
   protected readonly loading      = signal(false);
-  protected readonly stockWarning = signal('');
+  /**
+   * Lines holding more than there are now (stock sold elsewhere since they were
+   * added): said here, before the checkout turns the order down.
+   */
+  protected readonly stockWarning = computed(() => {
+    const short = this.store.cartItemsDetailed().filter((i) => i.stock != null && i.quantity > i.stock);
+    if (!short.length) return '';
+    return short.map((i) => (i.stock ?? 0) <= 0
+      ? `"${i.product.name}" is sold out now. Please remove it.`
+      : `Only ${i.stock} of "${i.product.name}" left: please lower the quantity.`).join(' ');
+  });
   protected readonly codeInput    = signal('');
   protected readonly applying     = signal(false);
   protected readonly appliedCoupon = signal<CouponValidateResponse | null>(null);
@@ -356,15 +367,6 @@ export class CartPage implements OnInit {
     this.loading.set(true);
     this.cartActions.refresh().subscribe(() => {
       this.loading.set(false);
-      this.validateStock(userId);
-    });
-  }
-
-  private validateStock(userId: string): void {
-    this.api.validateCartStock(userId).pipe(catchError(() => of(null))).subscribe((result) => {
-      if (result && !result.valid) {
-        this.stockWarning.set('Some items in your cart are out of stock or have insufficient quantity.');
-      }
     });
   }
 

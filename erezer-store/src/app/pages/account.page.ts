@@ -545,7 +545,10 @@ export class AccountPage implements OnInit {
             userId,
             productId: i.productId,
             variantId: i.variantId,
-            quantity: i.quantity,
+            // A couple product's her size goes too, or the server turns the line down.
+            partnerVariantId: i.partnerVariantId ?? null,
+            // No more than there is (the server refuses a line above the stock).
+            quantity: i.stock != null && i.stock > 0 ? Math.min(i.quantity, i.stock) : i.quantity,
             deliveryInstructions: null,
           }).pipe(catchError(() => of(null)))
         )

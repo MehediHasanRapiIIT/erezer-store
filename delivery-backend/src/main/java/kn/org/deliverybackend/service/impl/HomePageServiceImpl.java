@@ -82,6 +82,7 @@ public class HomePageServiceImpl implements HomePageService {
         }
         java.util.function.Function<Product, ProductResponseDTO> toCard = product -> {
             ProductResponseDTO dto = productMapper.toResponseDTO(product);
+            FlashSalePrices.showTo(dto);   // customers see a running flash sale's price
             // So a card knows the product has a colour to choose and sends the shopper to its page.
             dto.setOptions(ProductOptions.parse(product.getOptionsJson()));
             Category category = product.getCategoryId() == null

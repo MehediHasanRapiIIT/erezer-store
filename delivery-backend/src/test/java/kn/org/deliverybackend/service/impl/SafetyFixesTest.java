@@ -93,4 +93,14 @@ class SafetyFixesTest {
         assertEquals("BIG500", couponService.getUsableForOrder("BIG500", new BigDecimal("3000"), UUID.randomUUID()).getCode(),
                 "another customer still can");
     }
+
+    @Test
+    void aGuestCannotReuseAOnePerCustomerCouponWithTheSameNumberOrEmail() {
+        Coupon c = coupon(null, 1);
+        when(redemptions.countOrdersByContact(c.getId(), "1712345678", "a@b.com")).thenReturn(1L);
+        assertThrows(InvalidStockOperationException.class,
+                () -> couponService.getUsableForGuestOrder("BIG500", new BigDecimal("3000"), "+880 1712-345678", " A@B.com "));
+        assertEquals("BIG500", couponService.getUsableForGuestOrder("BIG500", new BigDecimal("3000"), "01812345678", "c@d.com").getCode(),
+                "a different guest still can");
+    }
 }

@@ -206,6 +206,36 @@ class DiscountSwitchTest {
         assertEquals(0, BigDecimal.ZERO.compareTo(engine.discountForLine(product(false), LINE)));
     }
 
+    @Test
+    void aDiscountTwoLevelsUpStillApplies() {
+        // Men (12) › T-Shirts (9) › Drop Shoulder (4): a discount on Men reaches Drop Shoulder.
+        productIsInASubcategory(false);
+        Category main = categoryRepository.findById(MAIN_CATEGORY_ID).orElseThrow();
+        main.setParentId(12L);
+        Category top = new Category();
+        top.setId(12L);
+        when(categoryRepository.findById(12L)).thenReturn(Optional.of(top));
+        DiscountEngine engine = engineWith(discount(DiscountScope.CATEGORY, 12L, 20));
+        assertEquals(0, new BigDecimal("200.00").compareTo(engine.discountForLine(product(false), LINE)));
+    }
+
+    // ── per piece ───────────────────────────────────────────────────────────
+
+    @Test
+    void aFlatDiscountComesOffEveryPiece() {
+        Discount hundredOff = discount(DiscountScope.GLOBAL, null, 100);
+        hundredOff.setDiscountType(DiscountType.FLAT.name());
+        DiscountEngine engine = engineWith(hundredOff);
+        // 3 at ৳1,000 with ৳100 off each: ৳300 off, ৳2,700 to pay, as the cards show it.
+        assertEquals(0, new BigDecimal("300.00").compareTo(engine.discountForLine(product(false), LINE, 3)));
+    }
+
+    @Test
+    void aPercentDiscountIsTheSamePerPieceOrPerLine() {
+        DiscountEngine engine = engineWith(discount(DiscountScope.GLOBAL, null, 10));
+        assertEquals(0, new BigDecimal("300.00").compareTo(engine.discountForLine(product(false), LINE, 3)));
+    }
+
     /** The switch and the exclusion are independent, so both routes must end at full price. */
     @Test
     void masterSwitchOffAlsoReachesTheEngine() {

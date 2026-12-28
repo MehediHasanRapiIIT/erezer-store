@@ -24,6 +24,8 @@ export interface CartItem {
   variantId: number | null;
   /** Her size of a couple product (his is variantId); absent for any other line. */
   partnerVariantId?: number | null;
+  /** How many there are to sell (the size's stock); the cart never holds more. Unknown: no limit shown. */
+  stock?: number | null;
   quantity: number;
   size: string;
   // Self-contained display/pricing data so the cart renders without depending

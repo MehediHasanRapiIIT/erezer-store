@@ -22,7 +22,8 @@ export function variantLabel(variant: ApiVariant | null | undefined): string {
 
 /** What happened when a product was added from a suggestion. */
 /** 'open-product': a couple product needs his and her size, chosen on its page. */
-export type QuickAddResult = 'added' | 'choose-size' | 'unavailable' | 'failed' | 'open-product';
+/** 'at-stock': all there is of it is already in the cart. */
+export type QuickAddResult = 'added' | 'choose-size' | 'unavailable' | 'at-stock' | 'failed' | 'open-product';
 
 /** A couple product ("his & her"): its sizes are chosen for him and for her on its page. */
 export function isCoupleProduct(variants: ApiVariant[]): boolean {
@@ -110,7 +111,9 @@ export class CartActionsService {
     return this.productOf(line.productId).pipe(
       switchMap((p) => {
         this.remove(line.productId, line.variantId, line.size);
-        return this.addSize(p, variant, line.quantity);
+        // The new size may have fewer left: never more than it has.
+        const stock = variant.stockQuantity;
+        return this.addSize(p, variant, stock != null && stock > 0 ? Math.min(line.quantity, stock) : line.quantity);
       }),
       catchError(() => of<QuickAddResult>('failed')),
     );
@@ -139,7 +142,14 @@ export class CartActionsService {
     );
   }
 
+  /** True when this cart line already holds all there is to sell. */
+  atStock(line: { quantity: number; stock?: number | null }): boolean {
+    return line.stock != null && line.quantity >= line.stock;
+  }
+
   increase(productId: string, variantId: number | null, size: string, current: number): void {
+    const line = this.store.cart().find((i) => i.productId === productId && i.variantId === variantId && i.size === size);
+    if (line && this.atStock(line)) return;
     const key = this.lineKey(productId, variantId, size);
     this.store.updateCartQuantity(productId, size, current + 1);
     this.onServer(productId, variantId, (userId, id) => this.api.incrementCartItem(userId, id), key);
@@ -199,11 +209,11 @@ export class CartActionsService {
 
         const userId = this.auth.userId();
         if (!userId) {
-          this.store.addToCart(String(p.id), size, quantity, {
+          const added = this.store.addToCart(String(p.id), size, quantity, {
             variantId: variant?.id ?? null, unitPrice, name: variant ? `${p.name} — ${size}` : p.name, image: p.imageUrl,
             stock: variant?.stockQuantity ?? p.stockQuantity ?? null,
           });
-          return of('added');
+          return of<QuickAddResult>(added ? 'added' : 'at-stock');
         }
         return this.api.addToCart(userId, {
           userId, productId: String(p.id), variantId: variant?.id ?? null, quantity, deliveryInstructions: null,
@@ -213,7 +223,7 @@ export class CartActionsService {
             this.serverIds.set(this.key(item.productId, item.variantId, item.partnerVariantId), item.cartItemId);
           }),
           map((): QuickAddResult => 'added'),
-          catchError(() => of<QuickAddResult>('failed')),
+          catchError((err) => of<QuickAddResult>(isStockRefusal(err) ? 'at-stock' : 'failed')),
         );
       }),
     );
@@ -236,4 +246,11 @@ export class CartActionsService {
       if (id) call(userId, id).pipe(catchError(() => of(null))).subscribe();
     });
   }
+}
+
+/** The server turned an add down because the last ones are already in the cart (or it sold out). */
+export function isStockRefusal(err: unknown): boolean {
+  const e = err as { status?: number; error?: { message?: string } };
+  const message = e?.error?.message ?? '';
+  return e?.status === 400 && (message.startsWith('Only ') || message.includes('sold out'));
 }

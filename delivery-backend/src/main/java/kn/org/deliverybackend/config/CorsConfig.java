@@ -25,6 +25,7 @@ public class CorsConfig {
                 "X-Requested-With",
                 "X-Meta-Fbp",
                 "X-Meta-Fbc",
+                "X-Erezer-Panel",
                 "Access-Control-Request-Method",
                 "Access-Control-Request-Headers"
         ));

@@ -32,4 +32,21 @@ public interface CouponService {
      * the reason when it can't be used.
      */
     Coupon getUsableForOrder(String code, java.math.BigDecimal couponBase, UUID userId);
+
+    /**
+     * The same for a guest order: the uses per customer are counted by the guest's
+     * mobile number and email, so a "one per customer" code can't be used again
+     * and again by checking out without an account.
+     */
+    Coupon getUsableForGuestOrder(String code, java.math.BigDecimal couponBase, String phone, String email);
+
+    /** The coupon with this code, if there is one (switched on or not). */
+    java.util.Optional<Coupon> findByCode(String code);
+
+    /**
+     * The coupon, when a customer could use it right now (codes switched on, active,
+     * in its dates, uses left): what a flash sale banner may advertise. Its own
+     * minimum spend and per-customer limit still apply at checkout.
+     */
+    java.util.Optional<Coupon> advertisable(String code);
 }

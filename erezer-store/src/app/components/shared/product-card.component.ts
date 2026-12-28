@@ -73,10 +73,10 @@ import { CartActionsService } from '../../core/cart-actions.service';
           <button
             type="button"
             (click)="quickAddToCart()"
-            [disabled]="product().inStock <= 0 || adding()"
+            [disabled]="product().inStock <= 0 || adding() || full()"
             class="w-full rounded-full bg-white px-2 py-2 text-xs font-semibold text-black sm:px-4 sm:py-2.5 sm:text-sm shadow-lg transition hover:bg-neutral-100 disabled:opacity-50 dark:bg-neutral-100"
           >
-            {{ product().inStock <= 0 ? 'Sold out' : 'Add to cart' }}
+            {{ product().inStock <= 0 ? 'Sold out' : full() ? 'All in cart' : 'Add to cart' }}
           </button>
         </div>
       </div>
@@ -128,11 +128,11 @@ import { CartActionsService } from '../../core/cart-actions.service';
           <button
             type="button"
             (click)="quickAddToCart()"
-            [disabled]="product().inStock <= 0 || adding()"
+            [disabled]="product().inStock <= 0 || adding() || full()"
             data-testid="card-cart"
             class="h-9 min-w-0 flex-1 truncate rounded-full bg-neutral-900 px-2 text-xs font-semibold text-white transition active:scale-95 disabled:opacity-40 dark:bg-white dark:text-black"
           >
-            {{ product().inStock <= 0 ? 'Sold out' : added() ? '+ Add' : 'Add to Cart' }}
+            {{ product().inStock <= 0 ? 'Sold out' : full() ? 'All in cart' : added() ? '+ Add' : 'Add to Cart' }}
           </button>
           @if (added()) {
             <a routerLink="/checkout" data-testid="card-checkout-phone"
@@ -151,6 +151,8 @@ export class ProductCardComponent {
   readonly product = input.required<Product>();
   /** This card's product was just put in the cart: offer the way to the checkout. */
   protected readonly added = signal(false);
+  /** Every one left is already in the cart: no more can be added. */
+  protected readonly full = signal(false);
 
   protected readonly adding = signal(false);
 
@@ -163,11 +165,12 @@ export class ProductCardComponent {
    */
   protected quickAddToCart(): void {
     const selected = this.product();
-    if (selected.inStock <= 0 || this.adding()) return;
+    if (selected.inStock <= 0 || this.adding() || this.full()) return;
     this.adding.set(true);
     this.cart.addFromList(selected.id).subscribe((result) => {
       this.adding.set(false);
       if (result === 'added') this.added.set(true);
+      if (result === 'at-stock') { this.added.set(true); this.full.set(true); }
       // A couple product: his and her size are chosen on its page.
       if (result === 'open-product') void this.router.navigate(['/product', selected.slug]);
     });

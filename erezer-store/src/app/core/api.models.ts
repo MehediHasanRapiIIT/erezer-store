@@ -266,6 +266,8 @@ export interface ApiCartItem {
   unitPrice: number;
   lineTotal: number;
   stockStatus: string;
+  /** How many of this line can be in the cart. */
+  availableStock?: number | null;
 }
 
 /** Mirrors the backend CartResponseDTO. */
@@ -273,15 +275,6 @@ export interface ApiCartResponse {
   items: ApiCartItem[];
   cartSubtotal: number;
   cartGrandTotal: number;
-}
-
-export interface ApiCartValidation {
-  valid: boolean;
-  invalidItems: Array<{
-    cartItemId: number;
-    productId: string;
-    reason: string;
-  }>;
 }
 
 // ─── Address ──────────────────────────────────────────────────────────────────
