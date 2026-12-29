@@ -5,9 +5,10 @@ import { Product } from '../../core/models';
 import { EcommerceStore } from '../../core/store/ecommerce.store';
 import { CartActionsService } from '../../core/cart-actions.service';
 
+import { ListImageDirective } from '../../core/list-image.directive';
 @Component({
   selector: 'app-product-card',
-  imports: [RouterLink, CurrencyPipe],
+  imports: [ListImageDirective, RouterLink, CurrencyPipe],
   // A grid stretches this element to the height of its row; the card inside has
   // to be told to fill it, or a card with a shorter name stops short of its
   // neighbours and leaves a gap underneath.
@@ -24,10 +25,10 @@ import { CartActionsService } from '../../core/cart-actions.service';
            never leaves an empty band and nothing of it is lost. -->
       <div class="relative aspect-[4/5] overflow-hidden bg-neutral-100 dark:bg-neutral-900" data-testid="card-frame">
         <a [routerLink]="['/product', product().slug]" class="absolute inset-0 block">
-          <img [src]="product().image" alt="" aria-hidden="true" loading="lazy" data-testid="card-backdrop"
+          <img [listImg]="product().image" alt="" aria-hidden="true" loading="lazy" data-testid="card-backdrop"
             class="absolute inset-0 h-full w-full scale-125 object-cover opacity-70 blur-xl" />
           <img
-            [src]="product().image"
+            [listImg]="product().image"
             [alt]="product().name"
             data-testid="card-image"
             class="relative h-full w-full object-contain transition-opacity duration-500"
@@ -35,8 +36,8 @@ import { CartActionsService } from '../../core/cart-actions.service';
           />
           @if (product().hoverImage; as hover) {
             <span class="absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100" aria-hidden="true">
-              <img [src]="hover" alt="" loading="lazy" class="absolute inset-0 h-full w-full scale-125 object-cover opacity-70 blur-xl" />
-              <img [src]="hover" alt="" class="relative h-full w-full object-contain" />
+              <img [listImg]="hover" alt="" loading="lazy" class="absolute inset-0 h-full w-full scale-125 object-cover opacity-70 blur-xl" />
+              <img [listImg]="hover" alt="" class="relative h-full w-full object-contain" />
             </span>
           }
         </a>

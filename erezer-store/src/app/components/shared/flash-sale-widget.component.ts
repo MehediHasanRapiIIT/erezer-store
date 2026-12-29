@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { ApiFlashSale, ApiProduct } from '../../core/api.models';
 import { FlashSaleStore } from '../../core/store/flash-sale.store';
 
+import { ListImageDirective } from '../../core/list-image.directive';
 /**
  * Compact, attention-grabbing flash-sale promo for the landing page. Renders a
  * dark headline banner + a card with a live countdown and up to four sale
@@ -13,7 +14,7 @@ import { FlashSaleStore } from '../../core/store/flash-sale.store';
 @Component({
   selector: 'app-flash-sale-widget',
   standalone: true,
-  imports: [RouterLink, CurrencyPipe],
+  imports: [ListImageDirective, RouterLink, CurrencyPipe],
   template: `
     @if (sale(); as s) {
       @if (!expired()) {
@@ -63,7 +64,7 @@ import { FlashSaleStore } from '../../core/store/flash-sale.store';
                   class="group flex items-center gap-3 rounded-2xl border border-neutral-200 p-2.5 transition hover:border-neutral-300 hover:shadow-sm dark:border-neutral-800 dark:hover:border-neutral-700"
                 >
                   <div class="relative shrink-0">
-                    <img [src]="p.imageUrl" [alt]="p.name" class="h-16 w-16 rounded-xl object-cover" />
+                    <img [listImg]="p.imageUrl" [alt]="p.name" class="h-16 w-16 rounded-xl object-cover" />
                     <span class="absolute -left-1 -top-1 rounded-md bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white">{{ offerBadge() }}</span>
                   </div>
                   <div class="min-w-0">

@@ -13,9 +13,10 @@ import { ToastService } from '../core/toast.service';
 import { AuthService } from '../core/auth.service';
 import { RevealDirective } from '../core/reveal.directive';
 
+import { ListImageDirective } from '../core/list-image.directive';
 @Component({
   standalone: true,
-  imports: [CurrencyPipe, RouterLink, FormsModule, RevealDirective, CartSizePickerComponent],
+  imports: [ListImageDirective, CurrencyPipe, RouterLink, FormsModule, RevealDirective, CartSizePickerComponent],
   template: `
     <!-- ── Header ────────────────────────────────────────────────────────── -->
     <div class="mb-8" appReveal>
@@ -73,7 +74,7 @@ import { RevealDirective } from '../core/reveal.directive';
             <article class="app-card flex gap-4 p-4 transition hover:shadow-md" [appReveal]="i">
               <a [routerLink]="['/product', item.product.id]"
                 class="block h-32 w-28 flex-shrink-0 overflow-hidden rounded-xl bg-neutral-100 dark:bg-neutral-800">
-                <img [src]="item.product.image" [alt]="item.product.name"
+                <img [listImg]="item.product.image" [alt]="item.product.name"
                   class="h-full w-full object-cover transition-transform duration-500 ease-out hover:scale-105" />
               </a>
 

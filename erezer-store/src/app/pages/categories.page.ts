@@ -6,6 +6,7 @@ import { ApiCategory } from '../core/api.models';
 import { RevealDirective } from '../core/reveal.directive';
 import { SeoService } from '../core/seo.service';
 
+import { ListImageDirective } from '../core/list-image.directive';
 /** Categories revealed per click of "View more". */
 const PAGE_SIZE = 9;
 
@@ -20,7 +21,7 @@ const PAGE_SIZE = 9;
 @Component({
   selector: 'app-categories-page',
   standalone: true,
-  imports: [RouterLink, RevealDirective],
+  imports: [ListImageDirective, RouterLink, RevealDirective],
   template: `
     <section class="relative full-bleed mb-8 border-b border-neutral-200 px-4 pb-8 sm:px-6 lg:px-8 dark:border-neutral-800" appReveal>
       <p class="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.32em] text-neutral-500 dark:text-neutral-400">
@@ -52,7 +53,7 @@ const PAGE_SIZE = 9;
             [appReveal]="i % 9">
             <!-- A category with no picture of its own gets a plain tile. -->
             @if (cat.imageUrl?.trim(); as image) {
-              <img [src]="image" [alt]="cat.name" data-testid="category-tile-image"
+              <img [listImg]="image" [alt]="cat.name" data-testid="category-tile-image"
                 class="h-full w-full object-cover transition-transform duration-[900ms] ease-out group-hover:scale-105" />
             } @else {
               <span class="block h-full w-full bg-gradient-to-br from-neutral-600 to-neutral-900 ring-1 ring-inset ring-white/10" data-testid="category-tile-plain"></span>

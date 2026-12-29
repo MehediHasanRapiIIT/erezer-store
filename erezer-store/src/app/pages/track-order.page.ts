@@ -8,13 +8,14 @@ import { TranslatePipe } from '../core/i18n/translate.pipe';
 import { FINAL_ORDER_STATUSES, ORDER_STEPS, OrderTimelineComponent } from '../components/shared/order-timeline.component';
 import { BkashPayAgainComponent } from '../components/shared/bkash-pay-again.component';
 
+import { ListImageDirective } from '../core/list-image.directive';
 /**
  * Track Order: anyone with an order number sees its progress and items.
  * The server sends nothing about the person, so there is nothing to hide here.
  */
 @Component({
   standalone: true,
-  imports: [CurrencyPipe, DatePipe, FormsModule, RouterLink, TranslatePipe, OrderTimelineComponent, BkashPayAgainComponent],
+  imports: [ListImageDirective, CurrencyPipe, DatePipe, FormsModule, RouterLink, TranslatePipe, OrderTimelineComponent, BkashPayAgainComponent],
   template: `
     <section class="mx-auto max-w-5xl px-1 py-10">
       <div class="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
@@ -82,7 +83,7 @@ import { BkashPayAgainComponent } from '../components/shared/bkash-pay-again.com
                 @for (item of o.items; track $index) {
                   <li class="flex items-center gap-3">
                     @if (item.imageUrl) {
-                      <img [src]="item.imageUrl" [alt]="item.name" class="h-14 w-14 rounded-lg object-cover" />
+                      <img [listImg]="item.imageUrl" [alt]="item.name" class="h-14 w-14 rounded-lg object-cover" />
                     } @else {
                       <div class="h-14 w-14 rounded-lg bg-neutral-100 dark:bg-neutral-900"></div>
                     }

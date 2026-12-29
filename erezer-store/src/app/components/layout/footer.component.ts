@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { ApiFooter, ApiFooterOutlet, ApiFooterPromise } from '../../core/api.models';
 import { SettingsStore } from '../../core/store/settings.store';
 
+import { ListImageDirective } from '../../core/list-image.directive';
 /** Static fallback used until the admin-managed footer loads (or if it fails). */
 const FALLBACK: ApiFooter = {
   brandName: 'EREZER',
@@ -36,7 +37,7 @@ const FALLBACK: ApiFooter = {
 
 @Component({
   selector: 'app-footer',
-  imports: [RouterLink],
+  imports: [ListImageDirective, RouterLink],
   template: `
     <footer class="border-t border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-950">
 
@@ -110,7 +111,7 @@ const FALLBACK: ApiFooter = {
                     [attr.aria-label]="'See ' + (outlet.name || 'this store') + ' on Google Maps'">
                     @if (outlet.imageUrl) {
                       <div class="aspect-[16/10] overflow-hidden">
-                        <img [src]="outlet.imageUrl" [alt]="outlet.name || 'Outlet'"
+                        <img [listImg]="outlet.imageUrl" [alt]="outlet.name || 'Outlet'"
                           class="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" loading="lazy" />
                       </div>
                     }

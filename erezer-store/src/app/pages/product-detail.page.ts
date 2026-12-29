@@ -28,9 +28,10 @@ import { PixelService } from '../core/pixel.service';
 import { SeoService } from '../core/seo.service';
 import { RevealDirective } from '../core/reveal.directive';
 
+import { ListImageDirective } from '../core/list-image.directive';
 @Component({
   standalone: true,
-  imports: [CurrencyPipe, DatePipe, FormsModule, RouterLink, ProductCardComponent, RecentlyViewedComponent, RevealDirective],
+  imports: [ListImageDirective, CurrencyPipe, DatePipe, FormsModule, RouterLink, ProductCardComponent, RecentlyViewedComponent, RevealDirective],
   template: `
     @if (loading()) {
       <!-- Skeleton -->
@@ -117,7 +118,7 @@ import { RevealDirective } from '../core/reveal.directive';
                     [class.dark:border-white]="selectedImageId() === img.id"
                     [class.border-transparent]="selectedImageId() !== img.id"
                     [class.opacity-60]="selectedImageId() !== img.id">
-                    <img [src]="img.url" [alt]="img.altText ?? p.name" class="h-full w-full object-cover" />
+                    <img [listImg]="img.url" [alt]="img.altText ?? p.name" class="h-full w-full object-cover" />
                   </button>
                 }
               </div>

@@ -8,13 +8,14 @@ import { ApiService } from '../core/api.service';
 import { EcommerceStore } from '../core/store/ecommerce.store';
 import { CartActionsService } from '../core/cart-actions.service';
 
+import { ListImageDirective } from '../core/list-image.directive';
 /**
  * Flash Sale detail page (/flash-sale/:id). Loads one campaign by id and shows
  * its hero with a live countdown and the full grid of sale items.
  */
 @Component({
   standalone: true,
-  imports: [RouterLink, CurrencyPipe, DatePipe],
+  imports: [ListImageDirective, RouterLink, CurrencyPipe, DatePipe],
   template: `
     <a routerLink="/flash-sale" class="mb-6 inline-flex items-center gap-1.5 text-sm font-medium text-neutral-500 transition hover:text-black dark:text-neutral-400 dark:hover:text-white">
       <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18"/></svg>
@@ -72,8 +73,8 @@ import { CartActionsService } from '../core/cart-actions.service';
           @for (p of s.products; track p.id) {
             <article class="app-card group flex flex-col overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/10">
               <a [routerLink]="['/product', p.id]" class="relative block aspect-[4/5] overflow-hidden bg-neutral-100 dark:bg-neutral-900">
-                <img [src]="p.imageUrl" alt="" aria-hidden="true" loading="lazy" class="absolute inset-0 h-full w-full scale-125 object-cover opacity-70 blur-xl" />
-                <img [src]="p.imageUrl" [alt]="p.name" class="relative h-full w-full object-contain" />
+                <img [listImg]="p.imageUrl" alt="" aria-hidden="true" loading="lazy" class="absolute inset-0 h-full w-full scale-125 object-cover opacity-70 blur-xl" />
+                <img [listImg]="p.imageUrl" [alt]="p.name" class="relative h-full w-full object-contain" />
                 <span class="absolute left-2 top-2 rounded-md bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white sm:left-3 sm:top-3 sm:px-2.5 sm:py-1 sm:text-xs">{{ offerBadge() }}</span>
               </a>
               <div class="flex flex-1 flex-col p-3 sm:p-4">

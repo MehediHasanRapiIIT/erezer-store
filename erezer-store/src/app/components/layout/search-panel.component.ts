@@ -9,6 +9,7 @@ import { EcommerceStore } from '../../core/store/ecommerce.store';
 import { SettingsStore } from '../../core/store/settings.store';
 import { PixelService } from '../../core/pixel.service';
 
+import { ListImageDirective } from '../../core/list-image.directive';
 /** How many products show while typing; the rest are on the Shop page. */
 const RESULTS = 6;
 /** How many of anything else show in each group. */
@@ -62,7 +63,7 @@ const SHOP_PAGES: { title: string; route: string; words: string }[] = [
 @Component({
   selector: 'app-search-panel',
   standalone: true,
-  imports: [CurrencyPipe, RouterLink],
+  imports: [ListImageDirective, CurrencyPipe, RouterLink],
   template: `
     @if (open()) {
       <div class="animate-overlay-in fixed inset-0 z-50 bg-black/50 backdrop-blur-md" (click)="close()" aria-hidden="true" data-testid="search-backdrop"></div>
@@ -102,7 +103,7 @@ const SHOP_PAGES: { title: string; route: string; words: string }[] = [
                     <li>
                       <a [routerLink]="['/product', p.id]" (click)="close()" data-testid="search-result"
                         class="flex items-center gap-3 rounded-xl p-2 transition hover:bg-neutral-100 dark:hover:bg-neutral-900">
-                        <img [src]="p.imageUrl" alt="" loading="lazy" class="h-14 w-14 shrink-0 rounded-lg bg-neutral-100 object-cover dark:bg-neutral-800" />
+                        <img [listImg]="p.imageUrl" alt="" loading="lazy" class="h-14 w-14 shrink-0 rounded-lg bg-neutral-100 object-cover dark:bg-neutral-800" />
                         <span class="min-w-0">
                           <span class="block truncate text-sm font-medium">{{ p.name }}</span>
                           <span class="block text-sm tabular-nums text-neutral-500 dark:text-neutral-400">{{ priceOf(p) | currency:'BDT':'৳' }}</span>

@@ -510,8 +510,20 @@ save. Both land in the category's Products list with four pictures each.
 ## 13. Pictures are stored exactly as uploaded
 
 The shop never shrinks, re-compresses or converts an uploaded picture. What is
-stored, and what the shop serves, is the same file byte for byte, so its size
-and quality are what they were on the uploader's computer.
+stored is the same file byte for byte, so its size and quality are what they
+were on the uploader's computer.
+
+**Light copies for lists (2026-12-29).** Beside every product and banner
+picture the server keeps a light copy, 640 px wide (`<bucket>/sm/<name>`, JPEG,
+or PNG when the picture has transparent parts), made on upload and, for older
+pictures, once after the backend starts. Cards, the flash sale page,
+categories, search, the cart and thumbnails show the copy, and the original if
+there is no copy. The product page's big photo, the home banners and the other
+big pictures show the original, exactly as uploaded.
+
+By hand: upload a product photo, then open `<media>/product-images/sm/<its name>`:
+it is 640 px wide and much smaller, and the original's address still gives the
+original file.
 
 ```bash
 python deploy/verify_images_unchanged.py   # a real JPEG, PNG and WebP through every upload route

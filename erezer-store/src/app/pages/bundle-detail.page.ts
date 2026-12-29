@@ -8,6 +8,7 @@ import { variantLabel } from '../core/cart-actions.service';
 import { SettingsStore } from '../core/store/settings.store';
 import type { ApiBundleOffer, ApiVariant, BundleProduct } from '../core/api.models';
 
+import { ListImageDirective } from '../core/list-image.directive';
 interface SlotSelection {
   productId: number;
   variantId: number | null;
@@ -19,7 +20,7 @@ interface SlotSelection {
 
 @Component({
   standalone: true,
-  imports: [CurrencyPipe],
+  imports: [ListImageDirective, CurrencyPipe],
   template: `
     <section class="mx-auto max-w-6xl px-4 py-8">
       @if (loading()) {
@@ -115,7 +116,7 @@ interface SlotSelection {
                   [class.border-neutral-300]="!sel"
                   [class.dark:border-neutral-700]="!sel">
                   @if (sel) {
-                    @if (sel.image) { <img [src]="sel.image" [alt]="sel.name" class="h-20 w-20 rounded-lg object-cover" /> }
+                    @if (sel.image) { <img [listImg]="sel.image" [alt]="sel.name" class="h-20 w-20 rounded-lg object-cover" /> }
                     <span class="line-clamp-2 text-xs font-medium">{{ sel.name }}</span>
                     <span class="text-[11px] text-neutral-500">Size: {{ sel.size }}</span>
                   } @else {
@@ -199,7 +200,7 @@ interface SlotSelection {
             </div>
           } @else {
             <div class="mb-3 flex items-center gap-3">
-              @if (modalProduct()!.imageUrl) { <img [src]="modalProduct()!.imageUrl" alt="" class="h-14 w-14 rounded-lg object-cover" /> }
+              @if (modalProduct()!.imageUrl) { <img [listImg]="modalProduct()!.imageUrl" alt="" class="h-14 w-14 rounded-lg object-cover" /> }
               <div class="flex-1">
                 <p class="text-sm font-medium">{{ modalProduct()!.name }}</p>
                 <button type="button" (click)="modalProduct.set(null)" class="text-xs text-neutral-500 hover:underline">← choose another</button>

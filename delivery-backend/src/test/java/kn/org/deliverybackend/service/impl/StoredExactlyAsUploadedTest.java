@@ -21,7 +21,8 @@ import static org.mockito.Mockito.when;
 /**
  * A picture is stored exactly as it was uploaded: never shrunk, re-compressed
  * or converted. Its size and quality in the shop are its size and quality on
- * the uploader's computer.
+ * the uploader's computer. (Lists show a separate light copy, stored beside it
+ * by {@link ImageVariantStore}; the original itself is never touched.)
  *
  * <p>Every upload in the shop — products, categories, banners, design-studio
  * artwork, return photos — ends in {@code uploadFile}, so holding this one
@@ -31,7 +32,8 @@ import static org.mockito.Mockito.when;
 class StoredExactlyAsUploadedTest {
 
     private final MinioClient minio = mock(MinioClient.class);
-    private final MinioStorageServiceImpl storage = new MinioStorageServiceImpl(minio);
+    private final ImageVariantStore copies = mock(ImageVariantStore.class);
+    private final MinioStorageServiceImpl storage = new MinioStorageServiceImpl(minio, copies);
 
     /** What reached storage. */
     private final AtomicReference<byte[]> stored = new AtomicReference<>();
@@ -88,5 +90,17 @@ class StoredExactlyAsUploadedTest {
         storage.uploadFile(new MockMultipartFile("file", "big.jpg", "image/jpeg", large));
         assertEquals(large.length, stored.get().length, "nothing may make a large photo smaller");
         assertArrayEquals(large, stored.get());
+    }
+
+    @Test
+    void aProductPictureAlsoGetsALightCopyButIsStoredUntouched() throws Exception {
+        when(copies.coversBucket("product-images")).thenReturn(true);
+        byte[] original = picture(2_000_000, 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A);
+        String url = storage.uploadFile(new MockMultipartFile("file", "photo", "image/png", original));
+        assertArrayEquals(original, stored.get(), "the original is still stored byte for byte");
+        String name = url.substring(url.lastIndexOf('/') + 1);
+        org.mockito.Mockito.verify(copies).create(org.mockito.ArgumentMatchers.eq("product-images"),
+                org.mockito.ArgumentMatchers.eq(name), org.mockito.ArgumentMatchers.eq(original),
+                org.mockito.ArgumentMatchers.eq("image/png"));
     }
 }

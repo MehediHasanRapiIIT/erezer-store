@@ -148,7 +148,9 @@ def remove_file(url: str) -> None:
     bucket, name = url.rstrip("/").split("/")[-2:]
     subprocess.run(["docker", "exec", "erezer-minio", "sh", "-c",
                     "mc alias set here http://localhost:9000 $MINIO_ROOT_USER $MINIO_ROOT_PASSWORD >/dev/null"
-                    f" && mc rm here/{bucket}/{name} >/dev/null"], check=False)
+                    f" && mc rm here/{bucket}/{name} >/dev/null"
+                    # and the light copy lists show (made beside product and banner pictures)
+                    f" && (mc rm here/{bucket}/sm/{name} >/dev/null 2>&1 || true)"], check=False)
 
 
 def our_products(auth: str) -> list[dict]:

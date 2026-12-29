@@ -8,6 +8,7 @@ import { RecentlyViewedService } from '../../core/recently-viewed.service';
 import { DiscountsStore } from '../../core/store/discounts.store';
 import { baseProductPrice } from '../../core/discount-pricing';
 
+import { ListImageDirective } from '../../core/list-image.directive';
 /**
  * Shows the customer's last few visited products. Renders nothing when the
  * list is empty (so it's safe to drop on any page). Pass the current product
@@ -16,7 +17,7 @@ import { baseProductPrice } from '../../core/discount-pricing';
 @Component({
   selector: 'app-recently-viewed',
   standalone: true,
-  imports: [CurrencyPipe, RouterLink],
+  imports: [ListImageDirective, CurrencyPipe, RouterLink],
   template: `
     @if (products().length > 0) {
       <section>
@@ -30,9 +31,9 @@ import { baseProductPrice } from '../../core/discount-pricing';
               class="group app-card overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/10 dark:hover:shadow-black/40">
               <!-- The whole picture, not a square cut from its middle. -->
               <div class="relative aspect-[4/5] overflow-hidden bg-neutral-100 dark:bg-neutral-900">
-                <img [src]="p.imageUrl" alt="" aria-hidden="true" loading="lazy"
+                <img [listImg]="p.imageUrl" alt="" aria-hidden="true" loading="lazy"
                   class="absolute inset-0 h-full w-full scale-125 object-cover opacity-70 blur-xl" />
-                <img [src]="p.imageUrl" [alt]="p.name" data-testid="recent-image"
+                <img [listImg]="p.imageUrl" [alt]="p.name" data-testid="recent-image"
                   class="relative h-full w-full object-contain" />
               </div>
               <div class="p-3">

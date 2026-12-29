@@ -5,9 +5,10 @@ import { catchError, of } from 'rxjs';
 import { ApiService } from '../core/api.service';
 import type { ApiBundleOffer } from '../core/api.models';
 
+import { ListImageDirective } from '../core/list-image.directive';
 @Component({
   standalone: true,
-  imports: [CurrencyPipe, RouterLink],
+  imports: [ListImageDirective, CurrencyPipe, RouterLink],
   template: `
     <section class="mx-auto max-w-6xl px-4 py-10">
       <header class="mb-6">
@@ -25,7 +26,7 @@ import type { ApiBundleOffer } from '../core/api.models';
             <a [routerLink]="['/bundles', b.id]" class="app-card group overflow-hidden">
               <div class="relative aspect-square overflow-hidden bg-neutral-100 dark:bg-neutral-900">
                 @if (b.images[0]) {
-                  <img [src]="b.images[0]" [alt]="b.name" class="h-full w-full object-cover transition group-hover:scale-105" />
+                  <img [listImg]="b.images[0]" [alt]="b.name" class="h-full w-full object-cover transition group-hover:scale-105" />
                 } @else {
                   <div class="flex h-full items-center justify-center text-5xl">🎁</div>
                 }

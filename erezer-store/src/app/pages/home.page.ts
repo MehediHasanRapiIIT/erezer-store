@@ -16,9 +16,10 @@ import { EcommerceStore } from '../core/store/ecommerce.store';
 import { RevealDirective } from '../core/reveal.directive';
 import { CountUpDirective } from '../core/count-up.directive';
 
+import { ListImageDirective } from '../core/list-image.directive';
 @Component({
   standalone: true,
-  imports: [RouterLink, ProductCardComponent, FlashSaleWidgetComponent, BundleWidgetComponent, FormsModule, RecentlyViewedComponent, TranslatePipe, RevealDirective, CountUpDirective, NgTemplateOutlet],
+  imports: [ListImageDirective, RouterLink, ProductCardComponent, FlashSaleWidgetComponent, BundleWidgetComponent, FormsModule, RecentlyViewedComponent, TranslatePipe, RevealDirective, CountUpDirective, NgTemplateOutlet],
   template: `
     <!-- ── Cinematic hero ──────────────────────────────────────────────────── -->
     <!-- On a phone the wide photo is shown whole, across the top, with the
@@ -284,7 +285,7 @@ import { CountUpDirective } from '../core/count-up.directive';
                     <!-- A category with no picture of its own gets a plain tile,
                          not somebody else's photo. -->
                     @if (tile.image) {
-                      <img [src]="tile.image" [alt]="tile.name" data-testid="category-tile-image"
+                      <img [listImg]="tile.image" [alt]="tile.name" data-testid="category-tile-image"
                         class="h-full w-full object-cover transition-transform duration-[900ms] ease-out group-hover:scale-110" />
                     } @else {
                       <div class="h-full w-full bg-gradient-to-br from-neutral-600 to-neutral-900 ring-1 ring-inset ring-white/10" data-testid="category-tile-plain"></div>

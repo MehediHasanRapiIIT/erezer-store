@@ -7,6 +7,7 @@ import { AuthService } from '../../core/auth.service';
 import { EcommerceStore } from '../../core/store/ecommerce.store';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 
+import { ListImageDirective } from '../../core/list-image.directive';
 /**
  * The "Categories" side panel: every active category as a photo tile, with
  * shortcuts to the whole shop, the wishlist and the account underneath.
@@ -15,7 +16,7 @@ import { TranslatePipe } from '../../core/i18n/translate.pipe';
 @Component({
   selector: 'app-categories-panel',
   standalone: true,
-  imports: [RouterLink, TranslatePipe],
+  imports: [ListImageDirective, RouterLink, TranslatePipe],
   template: `
     @if (open()) {
       <div class="animate-overlay-in fixed inset-0 z-50 bg-black/60 backdrop-blur-sm" (click)="close()" aria-hidden="true"></div>
@@ -56,7 +57,7 @@ import { TranslatePipe } from '../../core/i18n/translate.pipe';
                     (click)="close()"
                     class="group relative block aspect-square overflow-hidden rounded-2xl bg-neutral-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-neutral-950">
                     @if (cat.imageUrl) {
-                      <img [src]="cat.imageUrl" [alt]="" loading="lazy"
+                      <img [listImg]="cat.imageUrl" [alt]="" loading="lazy"
                         class="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105" />
                     } @else {
                       <div class="absolute inset-0 bg-gradient-to-br from-neutral-700 to-neutral-900"></div>

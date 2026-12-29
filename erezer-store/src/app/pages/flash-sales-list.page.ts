@@ -4,13 +4,14 @@ import { RouterLink } from '@angular/router';
 import { ApiFlashSale } from '../core/api.models';
 import { FlashSaleStore } from '../core/store/flash-sale.store';
 
+import { ListImageDirective } from '../core/list-image.directive';
 /**
  * "View all deals" — lists every currently-active flash sale as a card.
  * Clicking a card opens that campaign's detail page (/flash-sale/:id).
  */
 @Component({
   standalone: true,
-  imports: [RouterLink, DatePipe, DecimalPipe, NgClass],
+  imports: [ListImageDirective, RouterLink, DatePipe, DecimalPipe, NgClass],
   template: `
     <section class="mb-10 text-center">
       <span class="inline-flex items-center gap-1.5 rounded-full bg-red-600 px-4 py-1.5 text-xs font-bold uppercase tracking-wide text-white">
@@ -40,7 +41,7 @@ import { FlashSaleStore } from '../core/store/flash-sale.store';
             <!-- Cover: collage of up to 3 product images -->
             <div class="relative grid h-40 grid-cols-3 gap-0.5 overflow-hidden bg-neutral-100 dark:bg-neutral-800">
               @for (p of cover(s); track p.id) {
-                <img [src]="p.imageUrl" [alt]="p.name" class="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
+                <img [listImg]="p.imageUrl" [alt]="p.name" class="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
               } @empty {
                 <div class="col-span-3 flex items-center justify-center text-neutral-400">
                   <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/></svg>

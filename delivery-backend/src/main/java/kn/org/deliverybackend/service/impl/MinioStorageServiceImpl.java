@@ -19,6 +19,7 @@ import java.util.UUID;
 public class MinioStorageServiceImpl implements FileStorageService {
 
     private final MinioClient minioClient;
+    private final ImageVariantStore imageVariants;
 
     @Value("${minio.bucket-name}")
     private String defaultBucket;
@@ -76,6 +77,11 @@ public class MinioStorageServiceImpl implements FileStorageService {
                 );
             }
 
+            // Light copies for the pages that show it small (product and banner pictures).
+            if (imageVariants.coversBucket(bucket)) {
+                imageVariants.create(bucket, fileName, file.getBytes(), kind.contentType());
+            }
+
             // Public URL, not the internal endpoint - this string is persisted and
             // served to the browser.
             return trimTrailingSlash(minioPublicUrl) + "/" + bucket + "/" + fileName;
@@ -95,6 +101,7 @@ public class MinioStorageServiceImpl implements FileStorageService {
                             .object(fileName)
                             .build()
             );
+            imageVariants.delete(bucket, fileName);
         } catch (Exception e) {
             log.error("Error deleting file from MinIO bucket: {}", bucket, e);
             throw new RuntimeException("Could not delete file: " + e.getMessage());

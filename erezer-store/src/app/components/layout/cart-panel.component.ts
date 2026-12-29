@@ -12,6 +12,7 @@ import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { CartSizePickerComponent } from '../shared/cart-size-picker.component';
 import { ToastService } from '../../core/toast.service';
 
+import { ListImageDirective } from '../../core/list-image.directive';
 /**
  * The cart as a side panel, opened from the header's cart icon: lines with
  * quantity and remove, suggestions, the total and the way to checkout.
@@ -20,7 +21,7 @@ import { ToastService } from '../../core/toast.service';
 @Component({
   selector: 'app-cart-panel',
   standalone: true,
-  imports: [CurrencyPipe, RouterLink, TranslatePipe, CartSizePickerComponent],
+  imports: [ListImageDirective, CurrencyPipe, RouterLink, TranslatePipe, CartSizePickerComponent],
   template: `
     @if (open()) {
       <div class="animate-overlay-in fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px]" (click)="close()" aria-hidden="true"></div>
@@ -53,7 +54,7 @@ import { ToastService } from '../../core/toast.service';
                 <li class="flex items-center gap-3 rounded-xl border border-neutral-200 p-3 dark:border-neutral-800">
                   <a [routerLink]="['/product', line.productId]" (click)="close()" class="shrink-0">
                     @if (line.product.image) {
-                      <img [src]="line.product.image" [alt]="line.product.name" class="h-16 w-16 rounded-lg object-cover" />
+                      <img [listImg]="line.product.image" [alt]="line.product.name" class="h-16 w-16 rounded-lg object-cover" />
                     } @else {
                       <div class="h-16 w-16 rounded-lg bg-neutral-100 dark:bg-neutral-900"></div>
                     }
@@ -110,7 +111,7 @@ import { ToastService } from '../../core/toast.service';
                   <div class="flex w-64 shrink-0 snap-start items-start gap-3 rounded-xl border border-neutral-200 bg-white p-2.5 dark:border-neutral-800 dark:bg-neutral-950"
                     [attr.data-testid]="'suggestion-' + p.id">
                     <a [routerLink]="['/product', p.id]" (click)="close()" class="shrink-0">
-                      <img [src]="p.imageUrl" [alt]="p.name" loading="lazy" class="h-14 w-14 rounded-lg object-cover" />
+                      <img [listImg]="p.imageUrl" [alt]="p.name" loading="lazy" class="h-14 w-14 rounded-lg object-cover" />
                     </a>
                     <div class="min-w-0 flex-1">
                       <p class="truncate text-xs font-medium">{{ p.name }}</p>
